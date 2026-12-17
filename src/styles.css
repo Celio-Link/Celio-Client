@@ -178,6 +178,59 @@
   color: oklch(92% 0.01 264);
 }
 
+/* Finer textbox border: the sprite is drawn at 4x, so half the border width shows one
+   sprite pixel as 2 CSS px (1:1 on retina). Must stay unlayered and after .box. */
+.box.box-fine {
+  border-width: 10px 20px;
+  image-rendering: pixelated;
+}
+
+/* Vertical steps with UI inside (celio-vertical-steps). daisyUI makes every step as tall as
+   the tallest one, centers the circle and draws each line up to the previous step, which only
+   works for equal heights. Here steps grow with their content, the circle sits next to the
+   label, and each step draws the line from its own circle down to the next one.
+   Unlayered on purpose, so it wins over daisyUI's steps in the utilities layer. */
+.content-steps {
+  display: grid;
+  grid-auto-rows: auto;
+  overflow: visible;
+}
+
+.content-steps .step {
+  min-height: 0;
+  align-items: start;
+  justify-items: stretch;
+  text-align: left;
+}
+
+.content-steps .step::after {
+  place-self: start center;
+}
+
+.content-steps .step::before {
+  content: "";
+  height: auto;
+  align-self: stretch;
+  margin-top: 1rem;
+  translate: -50% 0;
+  color: var(--color-base-300);
+  background-color: var(--color-base-300);
+}
+
+.content-steps .step:last-child::before {
+  content: none;
+}
+
+/* The line to the next step is colored once the next step is reached */
+.content-steps .step-primary:has(+ .step-primary)::before {
+  color: var(--color-primary);
+  background-color: var(--color-primary);
+}
+
+.content-steps .step:last-child > .step-body {
+  padding-bottom: 0;
+}
+
 :root {
   --sidebar-bg: #8890f8;
 }
@@ -211,6 +264,56 @@
   padding: 10px;
   color: oklch(35.519% 0.032 262.988);
   background-color: transparent;
+}
+
+/* Panels of the new frontend: same menubox border as the menu buttons, with a dark version.
+   In the components layer so Tailwind utilities on the same element (flex, flex-col, padding) win. */
+@layer components {
+  .panel-box {
+    display: block;
+    box-sizing: border-box;
+    border-style: solid;
+    border-width: 6px;
+    border-image-source: url("assets/border/menubox.png");
+    border-image-slice: 6 6 6 6 fill;
+    border-image-repeat: repeat;
+    padding: 12px 16px;
+    color: oklch(35.519% 0.032 262.988);
+  }
+
+  [data-theme="emerald-dark"] .panel-box {
+    border-image-source: url("assets/border/menubox-dark.png");
+    color: oklch(92% 0.01 264);
+    --pick-cursor: url("assets/selection-dark.png");
+  }
+
+  /* Text-only choice in a list, with the selection arrow of the nav menu as cursor.
+     The arrow's space is always reserved, so the text doesn't move when it appears.
+     Like a game menu there is only one cursor: the arrow shows on the item marked
+     .is-cursor. The component moves that class on hover and focus and remembers it. */
+  .pick-item {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .pick-item::before {
+    content: "";
+    flex: none;
+    width: 12px;
+    height: 16px;
+    margin-right: 0.5rem;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+    image-rendering: pixelated;
+  }
+
+  .pick-item.is-cursor::before {
+    background-image: var(--pick-cursor, url("assets/selection.png"));
+  }
 }
 
 .menu li > .box-menu:hover,
@@ -309,4 +412,34 @@
 .theme-toggle-icon--dark .theme-toggle-icon__sun {
   opacity: 1;
   transform: rotate(0deg) scale(1);
+}
+
+/* A field to drop a file onto, or click to choose one (celio-browser-wizard, the simulator's party).
+   Unlayered, so its display beats daisyUI's .tooltip and its hover delay applies. */
+.drop-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-width: 0;
+  min-height: 9rem;
+  text-align: center;
+  font-family: 'Gen3', sans-serif;
+  cursor: pointer;
+}
+/* The border image fills the panel, so a dragged file shows as an outline around it */
+.drop-zone.drop-over,
+.drop-zone:focus-visible {
+  outline: 3px dashed var(--color-primary);
+  outline-offset: 3px;
+}
+/* The full name shows after a second of hovering, and goes as soon as the pointer leaves */
+.drop-zone.tooltip:hover::before,
+.drop-zone.tooltip:hover::after {
+  transition-delay: 1s;
+}
+.drop-zone:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }

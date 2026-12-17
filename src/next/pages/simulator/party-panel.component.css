@@ -1,0 +1,80 @@
+/* The trade screen: the Game Boy's party and the simulated partner's side by side, like the
+   FireRed / LeafGreen trade menu. Sets --u, one pixel of the game's sprites, for the menus. */
+
+.trade-screen {
+  /* The space the panel has left, like the Online page's panels: the menus scale to fit it.
+     At least room for the smallest scale. */
+  flex: 1 1 0;
+  min-height: calc(186 * 2px + 1rem + 4px);
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem;
+  border-radius: var(--radius-box);
+  /* The menu's blue backdrop */
+  background: repeating-linear-gradient(180deg, #0868b0 0 4px, #0058a0 4px 8px);
+}
+
+.trade-screen.drop-over {
+  outline: 3px dashed var(--color-primary);
+  outline-offset: 3px;
+}
+
+/* Two menus of 134 x 186 game pixels and a gap of 8: as large as fits, in half pixels, which are
+   whole pixels on high-density screens */
+.trade-menus {
+  --u: max(1px, round(down, min(100cqw / 276, 100cqh / 186), 0.5px));
+  display: flex;
+  align-items: flex-start;
+  gap: calc(var(--u) * 8);
+}
+
+/* Too narrow for two side by side: one above the other */
+@container (max-width: 551px) {
+  .trade-menus {
+    --u: max(1px, round(down, min(100cqw / 134, 100cqh / 380), 0.5px));
+    flex-direction: column;
+    align-items: center;
+  }
+}
+
+@media (max-width: 767px) {
+  .trade-screen {
+    min-height: calc(380 * 2px + 1rem + 4px);
+  }
+}
+
+/* Under the partner's menu, in its --u and colors */
+/* SAVE, REMOVE and START at the bottom right, like the game's CANCEL */
+.trade-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: calc(var(--u) * 4);
+  margin-top: calc(var(--u) * 4);
+}
+
+.trade-button {
+  height: calc(var(--u) * 16);
+  padding: 0 calc(var(--u) * 3);
+  border-style: solid;
+  border-width: 0 calc(var(--u) * 5);
+  border-image: url('/assets/trade/button.png') 0 5 fill / 0 calc(var(--u) * 5) stretch;
+  image-rendering: pixelated;
+  font-size: calc(var(--u) * 12);
+  line-height: calc(var(--u) * 16);
+  text-shadow: var(--u) var(--u) 0 #804000;
+  cursor: pointer;
+}
+
+.trade-button:disabled {
+  filter: grayscale(1);
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.trade-button:focus-visible {
+  outline: var(--u) dashed var(--cream);
+  outline-offset: var(--u);
+}

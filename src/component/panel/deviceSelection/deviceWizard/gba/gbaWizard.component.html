@@ -1,0 +1,13 @@
+@if (!connected()) {
+  <div class="grid flex-1 place-items-center py-4">
+    <button type="button" class="btn btn-lg px-10 text-2xl" (click)="connect()">Connect</button>
+  </div>
+} @else {
+  <div class="flex flex-1 flex-col items-center justify-center py-4">
+    <img src="assets/PC.png" alt="PC" class="image-pixelated h-32 w-auto" />
+    <div class="min-h-8 max-h-28 w-2 flex-1 bg-black"></div>
+    <button type="button" class="btn btn-dash btn-error text-2xl" (click)="disconnect()">Disconnect</button>
+    <div class="min-h-8 max-h-28 w-2 flex-1 bg-black"></div>
+    <img src="assets/GBA.png" alt="Game Boy Advance" class="image-pixelated h-[126px] max-w-full object-contain" />
+  </div>
+}

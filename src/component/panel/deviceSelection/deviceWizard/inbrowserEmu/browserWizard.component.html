@@ -1,0 +1,46 @@
+@if (phase() === 'pick') {
+  <!-- The game and its save, each dropped onto its panel or chosen with a click, in the middle of the free space -->
+  <div class="flex flex-1 flex-col justify-center">
+    <div class="mt-2 grid grid-cols-2 gap-3">
+      <button type="button" class="panel-box drop-zone before:break-all before:text-xl" [class.drop-over]="dragOver() === 'rom'"
+              [class.tooltip]="!!romName()" [attr.data-tip]="romName()"
+              (click)="romInput.click()" (dragover)="onDragOver($event, 'rom')" (dragleave)="dragOver.set(null)"
+              (drop)="onDrop($event, 'rom')">
+        <span class="text-3xl">Game file</span>
+        <span class="text-xl opacity-70">.gba</span>
+        <span class="w-full truncate text-xl">{{ romName() ?? 'Drop it here' }}</span>
+      </button>
+      <button type="button" class="panel-box drop-zone relative before:break-all before:text-xl" [class.drop-over]="dragOver() === 'save'"
+              [class.tooltip]="!!saveName()" [attr.data-tip]="saveName()"
+              (click)="saveInput.click()" (dragover)="onDragOver($event, 'save')" (dragleave)="dragOver.set(null)"
+              (drop)="onDrop($event, 'save')">
+        <span class="text-3xl">Save file</span>
+        <span class="text-xl opacity-70">.sav (Optional)</span>
+        <span class="w-full truncate text-xl">{{ saveName() ?? 'Drop it here' }}</span>
+        @if (newerSave(); as hint) {
+          <span class="absolute top-1 right-1 h-2.5 w-2.5 rounded-full bg-warning" [title]="hint"></span>
+          <span class="sr-only">{{ hint }}</span>
+        }
+      </button>
+      <input #romInput type="file" accept=".gba" hidden (change)="onPicked($event, 'rom')">
+      <input #saveInput type="file" accept=".sav" hidden (change)="onPicked($event, 'save')">
+    </div>
+
+    <div class="flex justify-center py-4">
+      <button type="button" class="btn btn-lg px-10 text-2xl" [disabled]="!(rom() || lastGame()) || starting()" (click)="start()">
+        {{ starting() ? 'Starting...' : 'Start' }}
+      </button>
+    </div>
+  </div>
+}
+
+@if (phase() !== 'loading') {
+  <!-- The game itself with its screen and buttons, played right here in the panel -->
+  <celio-emulator class="mt-2" [chooser]="false" />
+
+  @if (phase() === 'connected') {
+    <div class="flex justify-center py-4">
+      <button type="button" class="btn btn-dash btn-error text-2xl" (click)="disconnect()">Disconnect</button>
+    </div>
+  }
+}

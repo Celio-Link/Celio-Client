@@ -1,5 +1,6 @@
 <div class="emu-root" [class.emu-full]="fullscreen" [class.emu-popped]="popped()" [class.emu-framed]="service.frame()">
   @if (!game()) {
+    @if (chooser) {
     <div class="box relative" [class.emu-drop]="dragging"
          (dragover)="onDragOver($event)" (dragleave)="dragging = false" (drop)="onDrop($event)">
       <div class="flex flex-col gap-3 py-2">
@@ -37,6 +38,7 @@
         }
       </div>
     </div>
+    }
   } @else if (ownWindow && !popped() && !fullscreen) {
     <!-- Dropped or picked files don't count as a click, which browsers need to open a window -->
     <div class="box relative">
@@ -119,7 +121,9 @@
 
       <!-- In a panel in the game's window; on a phone the buttons have the screen's whole width -->
       <div class="emu-controls" [class.box]="popped() && !fullscreen">
-        <div class="emu-toolbar" [class.emu-toolbar-six]="popped() && !ownWindow">
+        <!-- Without the chooser the page picks the game: only Download save and Reset -->
+        <div class="emu-toolbar" [class.emu-toolbar-six]="popped() && !ownWindow"
+             [class.emu-toolbar-two]="!chooser && !(popped() && !ownWindow)">
           @if (popped() && !ownWindow) {
             <button type="button" class="btn btn-sm text-xl" (click)="backToPage()">Back to page</button>
           }
@@ -129,11 +133,15 @@
               <span class="emu-dot" title="The game saved since you last downloaded its save"></span>
             }
           </button>
-          <button type="button" class="btn btn-sm text-xl" (click)="saveFile.click()" [disabled]="linked || service.starting()">Load save</button>
-          <input #saveFile type="file" accept=".sav" hidden (change)="onFiles($event)">
+          @if (chooser) {
+            <button type="button" class="btn btn-sm text-xl" (click)="saveFile.click()" [disabled]="linked || service.starting()">Load save</button>
+            <input #saveFile type="file" accept=".sav" hidden (change)="onFiles($event)">
+          }
           <button type="button" class="btn btn-sm text-xl" (click)="reset()" [disabled]="linked">Reset</button>
-          <button type="button" class="btn btn-sm text-xl" (click)="changeGame()" [disabled]="linked">Change game</button>
-          <button type="button" class="btn btn-sm text-xl" (click)="closeEmulator()" [disabled]="linked">Close</button>
+          @if (chooser) {
+            <button type="button" class="btn btn-sm text-xl" (click)="changeGame()" [disabled]="linked">Change game</button>
+            <button type="button" class="btn btn-sm text-xl" (click)="closeEmulator()" [disabled]="linked">Close</button>
+          }
         </div>
 
         <p class="emu-hint font-Gen3 text-xl">

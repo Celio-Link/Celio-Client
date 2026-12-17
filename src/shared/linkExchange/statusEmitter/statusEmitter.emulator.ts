@@ -1,6 +1,6 @@
 import {StatusEmitterAbstract} from './statusEmitter.abstract';
 import {Subscription} from 'rxjs';
-import {Command, DataArray} from '../common';
+import {CancelCommand, Command, DataArray} from '../common';
 import {LinkModeAdapter} from '../../../emulator/link/linkAdapter';
 
 /** The in-browser emulator's link adapter as the link device. */
@@ -25,5 +25,14 @@ export class StatusEmitterEmulator extends StatusEmitterAbstract {
 
   destroy(): void {
     this.subscriptions.unsubscribe();
+  }
+
+  // Ends the link mode in the game; the game itself keeps running
+  override async disconnect(): Promise<void> {
+    this.adapter.command(new CancelCommand());
+  }
+
+  start(): Promise<boolean> {
+    return Promise.resolve(true);
   }
 }

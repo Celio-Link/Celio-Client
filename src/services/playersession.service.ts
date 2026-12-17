@@ -9,9 +9,28 @@ export enum ErrorType {
   AlreadyExists = "Already Exists"
 }
 
-interface SessionState {
+export enum PlayerState {
+  Empty,
+  WaitForPlayer,
+  Connected,
+  WaitForHandshake,
+  HandshakeReceived,
+  LinkConnected,
+  Reconnecting,
+  Disconnected
+}
+
+export interface PlayerUpdate {
+  uuid: string;
+  slot: number;
+  state: PlayerState;
+}
+
+export interface SessionState {
   id: string;
-  full: boolean;
+  slot: number;
+  currentPlayers: number;
+  currentStates: PlayerState[];
 }
 
 @Injectable({  providedIn: 'root' })
@@ -24,8 +43,11 @@ export class PlayerSessionService {
   }
 
   private inSession: boolean = false;
-  private partnerEventSubject =  new Subject<boolean>();
+  private partnerEventSubject =  new Subject<void>();
   public partnerEvents$ = this.partnerEventSubject.asObservable();
+
+  private playerUpdateSubject =  new Subject<PlayerUpdate>();
+  public playerUpdate$ = this.playerUpdateSubject.asObservable();
 
   private sessionCloseSubject =  new Subject<void>();
   public sessionClose$ = this.sessionCloseSubject.asObservable();
@@ -33,11 +55,11 @@ export class PlayerSessionService {
   private socketEventHandlers: Record<string, (data?: any) => void> = {
 
     partyReady: () => {
-      this.partnerEventSubject.next(true);
+      this.partnerEventSubject.next();
     },
 
-    partyNotReady: () => {
-      this.partnerEventSubject.next(false);
+    playerStateChanged: (data: PlayerUpdate) => {
+      this.playerUpdateSubject.next(data)
     },
 
     sessionClose: () => {

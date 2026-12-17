@@ -86,13 +86,38 @@ export class EmulatorService {
 
   /** The kept game a ROM file belongs to has progress that was never downloaded. */
   async hasUnsavedProgress(romFile: File): Promise<boolean> {
-    const id = crc32(new Uint8Array(await romFile.arrayBuffer()));
+    const id = await this.romId(romFile);
     return this.library().some(game => game.id === id && game.unsaved);
+  }
+
+  /** A save file replaces the save of a kept game that isn't running, before the game starts. */
+  async replaceKeptSave(id: string, file: File, series: GameSeries): Promise<OpenResult> {
+    if (this.gameId === id) return { ok: false, message: 'The game is running. Load the save from the game\'s buttons.' };
+    const stored = await this.store.get(id);
+    if (!stored) return { ok: false, message: 'That game isn\'t kept in this browser any more.' };
+    const save = new Uint8Array(await file.arrayBuffer());
+    if (save.length < describeGame(stored.id, stored.rom, series, stored.name).saveSize) {
+      return { ok: false, message: `${file.name} isn't a save of this game.` };
+    }
+    if (!(await this.store.replaceSave(id, save))) return { ok: false, message: 'The save couldn\'t be kept in this browser.' };
+    await this.refreshLibrary();
+    return { ok: true };
+  }
+
+  /** The id a ROM file's game is kept under. */
+  async romId(romFile: File): Promise<string> {
+    return crc32(new Uint8Array(await romFile.arrayBuffer()));
   }
 
   /** The kept games of a series. */
   kept(series: GameSeries): StoredGame[] {
     return this.library().filter(game => (game.series ?? knownSeries(game.id)) === series);
+  }
+
+  /** The ROM of a kept game as a file, to start it like a dropped one; null when it isn't kept any more. */
+  async keptRom(id: string): Promise<File | null> {
+    const stored = await this.store.get(id);
+    return stored ? new File([stored.rom as Uint8Array<ArrayBuffer>], stored.name + '.gba') : null;
   }
 
   /** A page of a series opened: a loaded game of the other series is closed (its save stays kept). */
@@ -214,7 +239,8 @@ export class EmulatorService {
 
   /** Power-cycles the game; the battery save is kept. */
   reset(): void {
-    if (!this.linkActive) this.emulator?.reset();
+    // Also while linked, like the power switch of a GBA on its cable: pages lock it where it would break the link
+    this.emulator?.reset();
   }
 
   /** Closes the loaded game (its save stays kept in this browser). */

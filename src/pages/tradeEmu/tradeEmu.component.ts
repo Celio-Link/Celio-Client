@@ -1,9 +1,9 @@
 import {Component, inject, ChangeDetectorRef} from '@angular/core';
 import {NgClass, NgForOf, NgIf} from '@angular/common';
 import {Subscription} from 'rxjs';
-import {PkmnFile} from './pkmnFile';
-import {CableLink} from './cableLink';
-import {CableTradePartner, TradePhase} from './cableTrade';
+import {PkmnFile} from '../../shared/trade/pkmnFile';
+import {CableLink} from '../../shared/trade/cableLink';
+import {CableTradePartner, TradePhase} from '../../shared/trade/cableTrade';
 import {LinkDeviceService} from '../../services/linkdevice.service';
 import {ToastService} from '../../services/toast.service';
 import {CelioPageAbstract} from '../shared/celioPage.abstact';

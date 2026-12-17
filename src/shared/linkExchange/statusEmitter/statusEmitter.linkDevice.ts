@@ -13,6 +13,7 @@ export class StatusEmitterLinkDevice extends StatusEmitterAbstract {
       this.linkDeviceService
         .statusEvents$
         .subscribe((status) => {
+          console.log('status', LinkStatus[status]);
           this.statusSubject.next(status)
         })
     );
@@ -37,5 +38,13 @@ export class StatusEmitterLinkDevice extends StatusEmitterAbstract {
 
   destroy(): void {
     this.subscriptions.unsubscribe();
+  }
+
+  override disconnect(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  start(): Promise<boolean> {
+    return Promise.resolve(true);
   }
 }

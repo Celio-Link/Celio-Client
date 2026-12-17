@@ -25,7 +25,7 @@ export enum SessionState {
 export class CelioSessionComponent {
 
 
-  private partnerSubscription: Subscription;
+  //private partnerSubscription: Subscription;
   private linkSession: LinkExchangeSession | undefined = undefined;
   private linkSessionCloseSubscription: Subscription
 
@@ -40,16 +40,6 @@ export class CelioSessionComponent {
 
   constructor(private playerSessionService: PlayerSessionService, private socket: SocketIOService, private toastService: ToastService) {
 
-    this.partnerSubscription = this.playerSessionService.partnerEvents$.subscribe(partnersReady => {
-      if (partnersReady) {
-        this.updateSessionState(SessionState.Commit);
-      }
-      else {
-        this.toastService.show("A player has disconnected");
-        this.updateSessionState(SessionState.Waiting);
-      }
-    });
-
     this.linkSessionCloseSubscription = this.playerSessionService.sessionClose$.subscribe(() => {
       this.toastService.show("Session has ended", "info");
       this.socket.disconnect();
@@ -60,7 +50,6 @@ export class CelioSessionComponent {
 
   ngOnDestroy() {
     this.linkSessionCloseSubscription.unsubscribe();
-    this.partnerSubscription.unsubscribe();
   }
 
   setLinkSession(linkSession: LinkExchangeSession) {

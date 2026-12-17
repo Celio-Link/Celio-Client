@@ -407,6 +407,20 @@ export class PkmnFile {
   readonly pokemonId: number;
   readonly pokemonName: string;
 
+  /** The nickname, or the species name when it has none; "EGG" for an Egg. */
+  get nickname(): string {
+    if (this.isEgg) return 'EGG';
+    return decodeText(this.decryptedBuffer.subarray(8, 18)) || this.pokemonName;
+  }
+
+  get level(): number {
+    return this.decryptedBuffer[84];
+  }
+
+  get isEgg(): boolean {
+    return (this.decryptedBuffer[19] & 0x04) !== 0;
+  }
+
   private constructor(readonly decryptedBuffer: Uint8Array, readonly encryptedBuffer: Uint8Array, readonly name: string) {
     const species = PkmnFile.speciesMap.get(readU16(decryptedBuffer, 32));
     this.pokemonName = species?.[0] ?? "Unknown";
@@ -525,4 +539,22 @@ function writeU32(data: Uint8Array, at: number, value: number) {
   data[at + 1] = (value >>> 8) & 0xFF;
   data[at + 2] = (value >>> 16) & 0xFF;
   data[at + 3] = (value >>> 24) & 0xFF;
+}
+
+// The games' character set (English), up to the 0xFF terminator
+const CHARSET: Record<number, string> = {
+  0x00: ' ', 0x1B: 'é', 0xAB: '!', 0xAC: '?', 0xAD: '.', 0xAE: '-', 0xB0: '…', 0xB1: '“', 0xB2: '”',
+  0xB3: '‘', 0xB4: '’', 0xB5: '♂', 0xB6: '♀', 0xB8: ',', 0xBA: '/',
+};
+
+export function decodeText(bytes: Uint8Array): string {
+  let text = '';
+  for (const byte of bytes) {
+    if (byte === 0xFF) break;
+    if (byte >= 0xA1 && byte <= 0xAA) text += String(byte - 0xA1);
+    else if (byte >= 0xBB && byte <= 0xD4) text += String.fromCharCode(65 + byte - 0xBB);
+    else if (byte >= 0xD5 && byte <= 0xEE) text += String.fromCharCode(97 + byte - 0xD5);
+    else text += CHARSET[byte] ?? '';
+  }
+  return text.trim();
 }

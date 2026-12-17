@@ -1,0 +1,41 @@
+@switch (activeDevice()) {
+  @case ('gba') {
+    <celio-gba-wizard
+      (message)="message.set($event)"
+      (ready)="deviceReady.emit($event)"
+      (cancel)="back()"
+      (disconnected)="disconnect()" />
+  }
+  @case ('mgba') {
+    <celio-mgba-wizard
+      (message)="message.set($event)"
+      (ready)="deviceReady.emit($event)"
+      (cancel)="back()"
+      (disconnected)="disconnect()" />
+  }
+  @case ('browser') {
+    <celio-browser-wizard
+      (message)="message.set($event)"
+      (ready)="deviceReady.emit($event)"
+      (cancel)="back()"
+      (disconnected)="disconnect()" />
+  }
+  @default {
+    <div class="pick-list panel-box mt-2 mb-4 flex w-fit flex-col py-1.5">
+      @for (option of visibleOptions(); track option.kind) {
+        <button
+          type="button"
+          class="pick-item font-Gen3 text-2xl focus-visible:outline-none"
+          [ngClass]="{ 'pointer-coarse:hidden': option.desktopOnly, 'is-cursor': cursor() === option.kind }"
+          [attr.aria-pressed]="selected() === option.kind"
+          (mouseenter)="cursor.set(option.kind)"
+          (focus)="cursor.set(option.kind)"
+          (click)="choose(option.kind)">
+          {{ option.label }}
+        </button>
+      }
+    </div>
+  }
+}
+
+<celio-text-box class="mt-auto" [text]="message().text" [waiting]="message().waiting ?? false" [arrow]="message().arrow ?? false" />

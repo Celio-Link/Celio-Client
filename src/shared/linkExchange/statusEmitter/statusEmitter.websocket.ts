@@ -128,4 +128,8 @@ export class StatusEmitterWebsocket extends StatusEmitterAbstract {
     this.retry = false;
     this.socket?.close();
   }
+
+  start(): Promise<boolean> {
+    return Promise.resolve(true);
+  }
 }

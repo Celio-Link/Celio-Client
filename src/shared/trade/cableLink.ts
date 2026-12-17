@@ -8,9 +8,9 @@ import {
   LinkStatus,
   PlayerSettingsCommand,
   StartHandshakeCommand
-} from '../../shared/linkExchange/common';
-import {LinkDeviceUtils} from '../../shared/linkDeviceUtils';
-import {StatusEmitterAbstract} from '../../shared/linkExchange/statusEmitter/statusEmitter.abstract';
+} from '../linkExchange/common';
+import {LinkDeviceUtils} from '../linkDeviceUtils';
+import {StatusEmitterAbstract} from '../linkExchange/statusEmitter/statusEmitter.abstract';
 
 // Data frames carry three commands both ways, each a player index byte followed by 8 words
 // (little-endian). The device plays one queued command per cable packet, zeros when none is
@@ -45,8 +45,12 @@ export class CableLink {
   private since = 0;
   private sent = 0;
 
-  /** device: a GB-Link or the emulator in the page; the link destroys it when it stops. */
-  constructor(private readonly device: StatusEmitterAbstract, private readonly partner: CablePartner) {}
+  /**
+   * device: a GB-Link or the emulator in the page; the link destroys it when it stops, unless
+   * ownsDevice is false and the device is kept for the next link.
+   */
+  constructor(private readonly device: StatusEmitterAbstract, private readonly partner: CablePartner,
+              private readonly ownsDevice = true) {}
 
   async start() {
     this.running = true;
@@ -72,7 +76,7 @@ export class CableLink {
     try {
       await this.device.receiveCommand(new CancelCommand());
     } finally {
-      this.device.destroy();
+      if (this.ownsDevice) this.device.destroy();
     }
   }
 

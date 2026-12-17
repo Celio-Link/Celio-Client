@@ -1,4 +1,5 @@
 import type {CablePartner} from './cableLink';
+import {decodeText} from './pkmnFile';
 
 // Player 0 of a Cable Club trade: the other Game Boy Advance in the Trade Center, the trade
 // menu and the trade, as pokeemerald and pokefirered play them.
@@ -21,6 +22,9 @@ export interface CableTradeEvents {
   phase?(phase: TradePhase | null): void;
   traded?(slot: number, received: Uint8Array): void;
   otherRoom?(): void;      // the game chose another room than the Trade Center
+  gameTrainer?(name: string): void;          // the game's trainer name, from its LinkPlayer
+  gameParty?(mons: Uint8Array[]): void;      // the game's party in the trade menu, encrypted 100-byte structures
+  gameOffer?(slot: number | null): void;     // the Pokémon the game offers, null when it takes it back
 }
 
 export interface CableTradeOptions {
@@ -198,6 +202,7 @@ export class CableTradePartner implements CablePartner {
       return;
     }
     s.queue.push(...blockCommands(ownLinkPlayer(version, linkType), LINK_PLAYER_SIZE));
+    this.options.events.gameTrainer?.(decodeText(data.subarray(LP + 0x08, LP + 0x10)));
     switch (linkType) {
       case LINKTYPE.TRADE_SETUP:
         this.seated = false;
@@ -233,8 +238,14 @@ export class CableTradePartner implements CablePartner {
     if (data.length !== PARTY_ROUNDS[s.round].size) return;
     if (s.round < 3) s.party.set(data, s.round * 200);
     s.round++;
-    if (s.round < PARTY_ROUNDS.length) s.waiting = {packets: ROUND_GAP_PACKETS, run: () => this.partyRound(s)};
-    else this.setPhase('menu');
+    if (s.round < PARTY_ROUNDS.length) {
+      s.waiting = {packets: ROUND_GAP_PACKETS, run: () => this.partyRound(s)};
+      return;
+    }
+    const mons = Array.from({length: 6}, (_, i) => s.party.slice(i * MON_SIZE, (i + 1) * MON_SIZE));
+    this.options.events.gameParty?.(mons.filter(mon => mon.some(b => b !== 0)));
+    this.options.events.gameOffer?.(null);
+    this.setPhase('menu');
   }
 
   // The game as player 1 of the trade menu: player 0 decides on both players' choices.
@@ -246,6 +257,7 @@ export class CableTradePartner implements CablePartner {
         const selected = this.options.party().selected;
         const slot = selected >= 0 && selected < s.mons.length ? selected : 0;
         s.offer = {slot, mon};
+        this.options.events.gameOffer?.(cursor);
         s.queue.push(...menuBlock(TRADECMD.SET_MONS_TO_TRADE, slot));
         break;
       }
@@ -258,10 +270,12 @@ export class CableTradePartner implements CablePartner {
         break;
       case TRADECMD.READY_CANCEL_TRADE:
         s.offer = null;
+        this.options.events.gameOffer?.(null);
         s.queue.push(...menuBlock(TRADECMD.PLAYER_CANCEL_TRADE));
         break;
       case TRADECMD.REQUEST_CANCEL:
         s.offer = null;
+        this.options.events.gameOffer?.(null);
         s.queue.push(...menuBlock(TRADECMD.BOTH_CANCEL_TRADE));
         break;
     }

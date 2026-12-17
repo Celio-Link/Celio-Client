@@ -126,6 +126,11 @@ export class GameStore {
     return this.update(id, game => { game.save = save; game.unsaved = true; });
   }
 
+  /** The player's own save file replaces the kept save: the player has it, so nothing is left to download. */
+  replaceSave(id: string, save: Uint8Array): Promise<boolean> {
+    return this.update(id, game => { game.save = save; game.unsaved = false; });
+  }
+
   markDownloaded(id: string): Promise<boolean> {
     return this.update(id, game => { game.unsaved = false; });
   }

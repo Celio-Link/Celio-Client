@@ -26,6 +26,8 @@ export class EmulatorComponent implements OnInit, OnDestroy {
    * or putting it back into the page, closes the game.
    */
   @Input() windowOnly = false;
+  /** Shows its own way of choosing the game, and Load save, Change game and Close; off where the page chooses the game itself. */
+  @Input() chooser = true;
   /** The player closed the emulator, to choose how to link again. */
   @Output() closed = new EventEmitter<void>();
 

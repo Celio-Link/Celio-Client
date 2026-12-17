@@ -1,0 +1,160 @@
+/* One party of the FireRed / LeafGreen trade menu. --u is one pixel of the game's sprites
+   (assets/trade), set by the page; the colors are the game's palette. */
+
+:host {
+  --cream: #f8f8d0;
+  --navy: #3838a8;
+  --cursor: #f85820;
+  position: relative;
+  display: block;
+  padding-top: calc(var(--u) * 9);
+  font-family: 'Gen3', sans-serif;
+  color: #f8f8f8;
+}
+
+/* The trainer's name on its orange tab, across the party box's top border */
+.trade-tab {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 1;
+  translate: -50% 0;
+  height: calc(var(--u) * 18);
+  min-width: calc(var(--u) * 56);
+  padding-bottom: calc(var(--u) * 4);
+  border-style: solid;
+  border-width: 0 calc(var(--u) * 4);
+  border-image: url('/assets/trade/tab.png') 0 4 fill / 0 calc(var(--u) * 4) stretch;
+  image-rendering: pixelated;
+  text-align: center;
+  font-size: calc(var(--u) * 12);
+  line-height: calc(var(--u) * 14);
+  text-shadow: var(--u) var(--u) 0 #c86800;
+}
+
+.trade-party {
+  display: grid;
+  grid-template-columns: repeat(2, calc(var(--u) * 56));
+  column-gap: calc(var(--u) * 8);
+  row-gap: calc(var(--u) * 2);
+  padding: calc(var(--u) * 10) calc(var(--u) * 6) calc(var(--u) * 6);
+  border: var(--u) solid var(--cream);
+  border-radius: calc(var(--u) * 3);
+  box-shadow: inset 0 0 0 var(--u) #c8c8d8;
+  background: var(--navy);
+}
+
+/* A Pokémon: its icon above the blue strip with the level, the nickname below */
+.trade-slot {
+  position: relative;
+  display: block;
+  width: calc(var(--u) * 56);
+  padding-top: calc(var(--u) * 8);
+  text-align: center;
+  cursor: pointer;
+}
+
+.trade-slot:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.trade-slot:focus-visible {
+  outline: calc(var(--u) * 2) dashed var(--cream);
+  outline-offset: var(--u);
+}
+
+.trade-box {
+  display: block;
+  border-radius: var(--u);
+}
+
+/* The strip stretches between its left edge and the right end with "Lv." */
+.trade-strip {
+  position: relative;
+  display: block;
+  height: calc(var(--u) * 24);
+  border-style: solid;
+  border-width: 0 calc(var(--u) * 16) 0 calc(var(--u) * 2);
+  border-image: url('/assets/trade/slot.png') 0 16 0 2 fill / 0 calc(var(--u) * 16) 0 calc(var(--u) * 2) stretch;
+  image-rendering: pixelated;
+}
+
+/* Under "Lv.", in the strip's right end */
+.trade-level {
+  position: absolute;
+  top: calc(var(--u) * 11);
+  right: calc(var(--u) * -13);
+  font-size: calc(var(--u) * 12);
+  line-height: calc(var(--u) * 8);
+  color: var(--cream);
+  text-shadow: var(--u) var(--u) 0 var(--navy);
+}
+
+.trade-empty {
+  display: grid;
+  place-items: center;
+  border-width: calc(var(--u) * 3);
+  border-image: url('/assets/trade/empty.png') 3 fill / calc(var(--u) * 3) stretch;
+  font-size: calc(var(--u) * 10);
+  color: var(--navy);
+}
+
+.trade-name {
+  display: block;
+  height: calc(var(--u) * 12);
+  margin-top: var(--u);
+  border-radius: var(--u);
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: calc(var(--u) * 12);
+  line-height: calc(var(--u) * 12);
+  text-shadow: var(--u) var(--u) 0 #606070;
+}
+
+.trade-icon {
+  position: absolute;
+  top: 0;
+  left: calc(var(--u) * 2);
+  width: calc(var(--u) * 40);
+  height: calc(var(--u) * 30);
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+/* The offered Pokémon: framed, its name on the frame's color */
+.trade-slot.selected .trade-box {
+  box-shadow: 0 0 0 calc(var(--u) * 2) var(--cursor);
+}
+
+.trade-slot.selected .trade-name {
+  background: var(--cursor);
+}
+
+
+.trade-party {
+  position: relative;
+}
+
+/* An empty slot of the Game Boy's party: nothing, at a slot's size */
+.trade-blank {
+  height: calc(var(--u) * 37);
+}
+
+div.trade-slot {
+  cursor: default;
+}
+
+/* What the party box waits for, over its empty slots */
+.trade-placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: calc(var(--u) * 8);
+  text-align: center;
+  font-size: calc(var(--u) * 10);
+  line-height: calc(var(--u) * 12);
+  color: var(--cream);
+  text-shadow: var(--u) var(--u) 0 #606070;
+}

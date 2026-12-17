@@ -8,6 +8,8 @@ import { LinkMode } from '../shared/linkExchange/common';
 import {AwOnlineLinkComponent} from '../pages/awOnlineLink/awOnlineLink.component';
 
 export const routes: Routes = [
+  // New frontend, built next to the current one
+  { path: 'next', loadChildren: () => import('../next/next.routes').then(m => m.NEXT_ROUTES) },
   {
     path: '',
     component: LayoutComponent, // persistent sidebar

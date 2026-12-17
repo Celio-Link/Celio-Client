@@ -164,6 +164,15 @@
   grid-column: span 2;
 }
 
+/* Only Download save and Reset: side by side */
+.emu-toolbar.emu-toolbar-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.emu-toolbar.emu-toolbar-two > .btn {
+  grid-column: auto;
+}
+
 @container emu-tools (max-width: 30rem) {
   .emu-toolbar {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -175,7 +184,7 @@
     grid-column: auto;
   }
 
-  .emu-toolbar:not(.emu-toolbar-six) > .btn:last-of-type {
+  .emu-toolbar:not(.emu-toolbar-six):not(.emu-toolbar-two) > .btn:last-of-type {
     grid-column: span 2;
   }
 }
