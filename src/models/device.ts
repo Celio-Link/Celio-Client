@@ -1,2 +1,7 @@
 // How a local player takes part in a link
-export type DeviceKind = 'gba' | 'mgba' | 'browser' | 'switch';
+export enum DeviceKind {
+  Gba = 'gba',
+  Mgba = 'mgba',
+  Browser = 'browser',
+  Switch = 'switch',
+}

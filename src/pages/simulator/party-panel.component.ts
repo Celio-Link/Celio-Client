@@ -3,7 +3,8 @@ import { TileFrameComponent } from '../../layout/tile-frame.component';
 import { TextBoxComponent } from '../../component/textBox/textBox.component';
 import { WizardMessage } from '../../component/panel/deviceSelection/deviceWizard/deviceWizard.abstract';
 import { TradeMenuComponent } from './trade-menu.component';
-import { PARTY_SIZE, SimulatorController } from './simulator.controller';
+import { PARTY_SIZE, SimulatorController, SimulatorStep } from './simulator.controller';
+import { TradePhase } from '../../shared/trade/cableTrade';
 
 // The name the simulated partner sends as its trainer name
 const PARTNER_NAME = 'CELIO';
@@ -33,7 +34,7 @@ const PARTNER_NAME = 'CELIO';
                       (click)="controller.download(controller.selected())">SAVE</button>
               <button type="button" class="trade-button" [disabled]="!selectedPkmn() || linked()"
                       (click)="controller.remove(controller.selected())">REMOVE</button>
-              @if (controller.step() === 'party') {
+              @if (controller.step() === SimulatorStep.Party) {
                 <button type="button" class="trade-button" [disabled]="!controller.party().length"
                         (click)="controller.startLink()">START</button>
               }
@@ -53,28 +54,29 @@ const PARTNER_NAME = 'CELIO';
 })
 export class PartyPanelComponent {
   protected readonly controller = inject(SimulatorController);
+  protected readonly SimulatorStep = SimulatorStep;
   protected readonly partnerName = PARTNER_NAME;
   protected readonly dragOver = signal(false);
 
   protected readonly selectedPkmn = computed(() => this.controller.party()[this.controller.selected()] ?? null);
   protected readonly full = computed(() => this.controller.party().length >= PARTY_SIZE);
-  protected readonly linked = computed(() => this.controller.step() === 'linked');
+  protected readonly linked = computed(() => this.controller.step() === SimulatorStep.Linked);
 
   protected readonly message = computed<WizardMessage>(() => {
     const empty = !this.controller.party().length;
     switch (this.controller.step()) {
-      case 'connect':
+      case SimulatorStep.Connect:
         return { text: 'Waiting for a device to connect to the browser', waiting: true };
-      case 'party':
+      case SimulatorStep.Party:
         return empty
           ? { text: 'Please drop the .pk3 or .ek3 files you would like to trade.', arrow: true }
           : { text: 'Press START when you are ready.', arrow: true };
-      case 'linked':
+      case SimulatorStep.Linked:
         switch (this.controller.phase()) {
-          case 'linkup': return { text: 'Linking up with your game', waiting: true };
-          case 'room': return { text: 'Please take a seat at the table.'};
-          case 'menu': return { text: 'The highlighted Pokémon in the browser will be traded.'};
-          case 'trading': return { text: 'Trading', waiting: true };
+          case TradePhase.Linkup: return { text: 'Linking up with your game', waiting: true };
+          case TradePhase.Room: return { text: 'Please take a seat at the table.'};
+          case TradePhase.Menu: return { text: 'The highlighted Pokémon in the browser will be traded.'};
+          case TradePhase.Trading: return { text: 'Trading', waiting: true };
           default: return { text: 'Link mode is ready. Talk to the Pokémon Center clerk upstairs.' };
         }
     }

@@ -3,7 +3,7 @@ import { Subscription } from 'rxjs';
 import { StatusEmitterAbstract } from '../../shared/linkExchange/statusEmitter/statusEmitter.abstract';
 import { LocalLinkSession } from '../../shared/linkExchange/localLinkSession';
 import { LinkDeviceUtils } from '../../shared/linkDeviceUtils';
-import { ToastService } from '../../services/toast.service';
+import {ToastService, ToastType} from '../../services/toast.service';
 
 export const LOCAL_SEATS = 4;
 // A link needs at least two players
@@ -16,7 +16,11 @@ export interface LocalSeat {
 }
 
 // 'idle': no link, 'starting': link mode is being enabled on the devices, 'linked': the games can link
-export type LocalLinkState = 'idle' | 'starting' | 'linked';
+export enum LocalLinkState {
+  Idle = 'idle',
+  Starting = 'starting',
+  Linked = 'linked',
+}
 
 /**
  * The devices of the four players and the link between them. Start links the connected players' devices
@@ -31,11 +35,11 @@ export class LocalController {
     device: signal<StatusEmitterAbstract | null>(null),
   }));
 
-  readonly linkState = signal<LocalLinkState>('idle');
+  readonly linkState = signal<LocalLinkState>(LocalLinkState.Idle);
 
   readonly connectedCount = computed(() => this.seats.filter((seat) => seat.device()).length);
 
-  readonly canStart = computed(() => this.linkState() === 'idle' && this.connectedCount() >= MIN_PLAYERS);
+  readonly canStart = computed(() => this.linkState() === LocalLinkState.Idle && this.connectedCount() >= MIN_PLAYERS);
 
   private session: LocalLinkSession | null = null;
   // The devices of the running link
@@ -66,7 +70,7 @@ export class LocalController {
     // The link can't go on without one of its players
     if (statusEmitter && this.linkedDevices.includes(statusEmitter)) {
       this.endLink();
-      this.toastService.show(`Player ${seat.index + 1} disconnected: the link has ended`, 'info');
+      this.toastService.show(`Player ${seat.index + 1} disconnected: the link has ended`, ToastType.Info);
     }
     seat.device.set(null);
     await statusEmitter?.disconnect();
@@ -82,16 +86,16 @@ export class LocalController {
     this.session = session;
     this.linkedDevices = devices;
     this.sessionClosed = session.closed$.subscribe(() => {
-      this.toastService.show('Every game left the link', 'info');
+      this.toastService.show('Every game left the link', ToastType.Info);
       this.endLink();
     });
-    this.linkState.set('starting');
+    this.linkState.set(LocalLinkState.Starting);
     try {
       await Promise.all(devices.map((device) => LinkDeviceUtils.tryEnableLinkMode(device)));
-      if (this.session === session) this.linkState.set('linked');
+      if (this.session === session) this.linkState.set(LocalLinkState.Linked);
     } catch (error) {
       if (this.session !== session) return;
-      this.toastService.show(String((error as Error)?.message ?? error), 'error', 4000);
+      this.toastService.show(String((error as Error)?.message ?? error), ToastType.Error, 4000);
       this.endLink();
     }
   }
@@ -103,6 +107,6 @@ export class LocalController {
     this.session?.destroy();
     this.session = null;
     this.linkedDevices = [];
-    this.linkState.set('idle');
+    this.linkState.set(LocalLinkState.Idle);
   }
 }

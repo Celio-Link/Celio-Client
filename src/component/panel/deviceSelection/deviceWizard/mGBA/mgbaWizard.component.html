@@ -1,5 +1,5 @@
 @switch (phase()) {
-  @case ('setup') {
+  @case (MgbaPhase.Setup) {
     <div class="flex flex-1 flex-col items-center justify-center gap-4 py-4 text-center">
       <div class="flex flex-wrap justify-center gap-2">
         <a class="btn btn-lg text-2xl" [href]="scriptReleasesUrl" target="_blank" rel="noopener">Download script</a>
@@ -7,7 +7,7 @@
       </div>
     </div>
   }
-  @case ('connected') {
+  @case (MgbaPhase.Connected) {
     <!-- Same picture as the GBA wizard: PC and mGBA linked by a cable, with the Disconnect button
          in the middle of it. It scales down to fit the panel: see .link-picture in styles.css -->
     <div class="link-picture">

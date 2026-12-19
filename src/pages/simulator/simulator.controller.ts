@@ -3,10 +3,14 @@ import { StatusEmitterAbstract } from '../../shared/linkExchange/statusEmitter/s
 import { CableLink } from '../../shared/trade/cableLink';
 import { CableTradePartner, TradePhase } from '../../shared/trade/cableTrade';
 import { PkmnFile } from '../../shared/trade/pkmnFile';
-import { ToastService } from '../../services/toast.service';
+import {ToastService, ToastType} from '../../services/toast.service';
 
 // 'connect': no device yet, 'party': choosing the Pokémon, 'linked': the simulated partner is on the cable
-export type SimulatorStep = 'connect' | 'party' | 'linked';
+export enum SimulatorStep {
+  Connect = 'connect',
+  Party = 'party',
+  Linked = 'linked',
+}
 
 export const PARTY_SIZE = 6;
 const PKMN_FILE = /\.[pe]k3$/i;
@@ -19,7 +23,7 @@ const PKMN_FILE = /\.[pe]k3$/i;
 export class SimulatorController {
   private readonly toastService = inject(ToastService);
 
-  readonly step = signal<SimulatorStep>('connect');
+  readonly step = signal<SimulatorStep>(SimulatorStep.Connect);
   readonly party = signal<PkmnFile[]>([]);
   // The Pokémon the partner offers in the trade menu
   readonly selected = signal(0);
@@ -43,13 +47,13 @@ export class SimulatorController {
 
   selectDevice(statusEmitter: StatusEmitterAbstract): void {
     this.statusEmitter = statusEmitter;
-    this.step.set('party');
+    this.step.set(SimulatorStep.Party);
   }
 
   async disconnectDevice(): Promise<void> {
     const statusEmitter = this.statusEmitter;
     this.statusEmitter = undefined;
-    this.step.set('connect');
+    this.step.set(SimulatorStep.Connect);
     await this.stopLink();
     await statusEmitter?.disconnect();
     statusEmitter?.destroy();
@@ -59,18 +63,18 @@ export class SimulatorController {
   async addFiles(files: File[]): Promise<void> {
     for (const file of files) {
       if (this.party().length >= PARTY_SIZE) {
-        this.toastService.show('The party is full.', 'warning', 3000);
+        this.toastService.show('The party is full.', ToastType.Warning, 3000);
         return;
       }
       if (!PKMN_FILE.test(file.name)) {
-        this.toastService.show(`${file.name} isn't a Pokémon. Drop .pk3 or .ek3 files.`, 'error', 4000);
+        this.toastService.show(`${file.name} isn't a Pokémon. Drop .pk3 or .ek3 files.`, ToastType.Error, 4000);
         continue;
       }
       try {
         const pkmnFile = await PkmnFile.fromFile(file);
         this.party.update((party) => [...party, pkmnFile]);
       } catch (error) {
-        this.toastService.show((error as Error).message, 'error', 4000);
+        this.toastService.show((error as Error).message, ToastType.Error, 4000);
       }
     }
   }
@@ -81,7 +85,7 @@ export class SimulatorController {
 
   remove(index: number): void {
     // The partner's party mustn't change under a running link
-    if (this.step() === 'linked') return;
+    if (this.step() === SimulatorStep.Linked) return;
     this.party.update((party) => party.filter((_, i) => i !== index));
     if (this.selected() >= index && this.selected() > 0) this.selected.update((selected) => selected - 1);
   }
@@ -109,7 +113,7 @@ export class SimulatorController {
         phase: (phase) => {
           this.phase.set(phase);
           // Back in the room, or gone: the trade is over
-          if (phase !== 'menu' && phase !== 'trading') this.unloadGame();
+          if (phase !== TradePhase.Menu && phase !== TradePhase.Trading) this.unloadGame();
         },
         traded: (slot, received) => this.traded(slot, received),
         gameTrainer: (name) => (this.trainerName = name || null),
@@ -119,18 +123,18 @@ export class SimulatorController {
         },
         gameOffer: (slot) => this.gameOffer.set(slot),
         otherRoom: () =>
-          this.toastService.show('Only the Trade Center is available here. Choose it at the Pokémon Center clerk.', 'warning', 6000),
+          this.toastService.show('Only the Trade Center is available here. Choose it at the Pokémon Center clerk.', ToastType.Warning, 6000),
       },
     });
     // The device stays the controller's: it outlives the link
     const link = (this.link = new CableLink(statusEmitter, partner, false));
-    this.step.set('linked');
+    this.step.set(SimulatorStep.Linked);
     link.start().catch((error) => {
       if (this.link !== link) return;
       this.link = undefined;
       this.phase.set(null);
-      if (this.statusEmitter) this.step.set('party');
-      this.toastService.show(String(error?.message ?? error), 'error', 4000);
+      if (this.statusEmitter) this.step.set(SimulatorStep.Party);
+      this.toastService.show(String(error?.message ?? error), ToastType.Error, 4000);
       console.error(error);
     });
   }
@@ -154,6 +158,6 @@ export class SimulatorController {
   private traded(slot: number, received: Uint8Array): void {
     const pkmnFile = PkmnFile.fromTraded(received);
     this.party.update((party) => party.map((old, i) => (i === slot ? pkmnFile : old)));
-    this.toastService.show(`Received ${pkmnFile.pokemonName}`, 'info', 4000);
+    this.toastService.show(`Received ${pkmnFile.pokemonName}`, ToastType.Info, 4000);
   }
 }

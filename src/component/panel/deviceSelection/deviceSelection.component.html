@@ -1,5 +1,5 @@
 @switch (activeDevice()) {
-  @case ('gba') {
+  @case (DeviceKind.Gba) {
     <celio-gba-wizard
       [player]="player()"
       (message)="message.set($event)"
@@ -7,14 +7,14 @@
       (cancel)="back()"
       (disconnected)="disconnect()" />
   }
-  @case ('mgba') {
+  @case (DeviceKind.Mgba) {
     <celio-mgba-wizard
       (message)="message.set($event)"
       (ready)="deviceReady.emit($event)"
       (cancel)="back()"
       (disconnected)="disconnect()" />
   }
-  @case ('browser') {
+  @case (DeviceKind.Browser) {
     <celio-browser-wizard
       [player]="player()"
       (message)="message.set($event)"

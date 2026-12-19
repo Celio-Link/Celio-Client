@@ -1,19 +1,19 @@
-@if (phase() === 'pick') {
+@if (phase() === BrowserPhase.Pick) {
   <!-- The game and its save, each dropped onto its panel or chosen with a click, in the middle of the free space -->
   <div class="flex flex-1 flex-col justify-center">
     <div class="mt-2 grid grid-cols-2 gap-3">
-      <button type="button" class="panel-box drop-zone before:break-all before:text-xl" [class.drop-over]="dragOver() === 'rom'"
+      <button type="button" class="panel-box drop-zone before:break-all before:text-xl" [class.drop-over]="dragOver() === DropTarget.Rom"
               [class.tooltip]="!!romName()" [attr.data-tip]="romName()"
-              (click)="romInput.click()" (dragover)="onDragOver($event, 'rom')" (dragleave)="dragOver.set(null)"
-              (drop)="onDrop($event, 'rom')">
+              (click)="romInput.click()" (dragover)="onDragOver($event, DropTarget.Rom)" (dragleave)="dragOver.set(null)"
+              (drop)="onDrop($event, DropTarget.Rom)">
         <span class="text-3xl">Game file</span>
         <span class="text-xl opacity-70">.gba</span>
         <span class="w-full truncate text-xl">{{ romName() ?? 'Drop it here' }}</span>
       </button>
-      <button type="button" class="panel-box drop-zone relative before:break-all before:text-xl" [class.drop-over]="dragOver() === 'save'"
+      <button type="button" class="panel-box drop-zone relative before:break-all before:text-xl" [class.drop-over]="dragOver() === DropTarget.Save"
               [class.tooltip]="!!saveName()" [attr.data-tip]="saveName()"
-              (click)="saveInput.click()" (dragover)="onDragOver($event, 'save')" (dragleave)="dragOver.set(null)"
-              (drop)="onDrop($event, 'save')">
+              (click)="saveInput.click()" (dragover)="onDragOver($event, DropTarget.Save)" (dragleave)="dragOver.set(null)"
+              (drop)="onDrop($event, DropTarget.Save)">
         <span class="text-3xl">Save file</span>
         <span class="text-xl opacity-70">.sav (Optional)</span>
         <span class="w-full truncate text-xl">{{ saveName() ?? 'Drop it here' }}</span>
@@ -22,8 +22,8 @@
           <span class="sr-only">{{ hint }}</span>
         }
       </button>
-      <input #romInput type="file" accept=".gba" hidden (change)="onPicked($event, 'rom')">
-      <input #saveInput type="file" accept=".sav" hidden (change)="onPicked($event, 'save')">
+      <input #romInput type="file" accept=".gba" hidden (change)="onPicked($event, DropTarget.Rom)">
+      <input #saveInput type="file" accept=".sav" hidden (change)="onPicked($event, DropTarget.Save)">
     </div>
 
     <div class="flex justify-center py-4">
@@ -34,11 +34,11 @@
   </div>
 }
 
-@if (phase() !== 'loading') {
+@if (phase() !== BrowserPhase.Loading) {
   <!-- The game itself with its screen and buttons, played right here in the panel -->
   <celio-emulator class="mt-2" [chooser]="false" [player]="player()" />
 
-  @if (phase() === 'connected') {
+  @if (phase() === BrowserPhase.Connected) {
     <div class="flex justify-center py-4">
       <button type="button" class="btn btn-dash btn-error text-2xl" (click)="disconnect()">Disconnect</button>
     </div>

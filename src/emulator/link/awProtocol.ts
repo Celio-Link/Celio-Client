@@ -128,7 +128,11 @@ export class Maw1StreamParser {
   }
 }
 
-type ParseState = 'commands' | 'packetHeader' | 'packetBody';
+enum ParseState {
+  Commands = 'commands',
+  PacketHeader = 'packetHeader',
+  PacketBody = 'packetBody',
+}
 
 /** Words of another player that the game hasn't been given yet: a packet as its GBA sent it, or the keys of a press. */
 interface QueuedWords {
@@ -169,7 +173,7 @@ export class AwProxy {
 
   private readonly sync: number;
   private readonly checksums: number;
-  private parse: ParseState = 'commands';
+  private parse: ParseState = ParseState.Commands;
   /** The game repeats the sync word while packets of the others still wait to be replayed to it. */
   private atBarrier = false;
   /** The packet or the press the game is sending. */
@@ -310,16 +314,16 @@ export class AwProxy {
   }
 
   private handlePacketXg(word: number, nowMs: number): void {
-    if (this.parse !== 'commands' && this.packetGivenUp(word)) {
+    if (this.parse !== ParseState.Commands && this.packetGivenUp(word)) {
       this.accum = [];
-      this.parse = 'commands';
+      this.parse = ParseState.Commands;
     }
     switch (this.parse) {
-      case 'commands':
+      case ParseState.Commands:
         if (word === PACKET_START) {
           this.atBarrier = false;
           this.syncRun = 0;
-          this.parse = 'packetHeader';
+          this.parse = ParseState.PacketHeader;
         } else if (word === this.sync) {
           if (this.peers.every(peer => peer.queue.every(entry => entry.keys))) {
             // The barrier is only entered once the game has been given everyone's packets
@@ -343,25 +347,25 @@ export class AwProxy {
           this.emitFrame(word, AwState.PacketXg, [], nowMs);
         }
         break;
-      case 'packetHeader': {
+      case ParseState.PacketHeader: {
         // The size, signed. A game that drops what it was about to send leaves a start word that
         // only idle words follow: no packet, and the word is looked at again for what else it is
         const size = (word << 16) >> 16;
         if (size > MAX_PACKET_SIZE) {
-          this.parse = 'commands';
+          this.parse = ParseState.Commands;
           this.handlePacketXg(word, nowMs);
           break;
         }
         this.accum = [word];
         this.bodyWords = Math.max(size, 0) + this.checksums;
-        this.parse = 'packetBody';
+        this.parse = ParseState.PacketBody;
         break;
       }
-      case 'packetBody':
+      case ParseState.PacketBody:
         // By count, as the games take it: nothing inside a packet ends it early
         this.accum.push(word);
         if (this.accum.length === this.bodyWords + 1) {
-          this.parse = 'commands';
+          this.parse = ParseState.Commands;
           this.emitFrame(PACKET_START, AwState.PacketXg, this.accum, nowMs);
         }
         break;
@@ -425,7 +429,7 @@ export class AwProxy {
     if (!this.atBarrier && peer.queue[0]?.keys) peer.queue = peer.queue.filter(queued => !queued.keys);
     const entry = peer.queue[0];
     if (!entry || entry.keys) {
-      const betweenPackets = !this.gbaIsParent || this.parse === 'commands';
+      const betweenPackets = !this.gbaIsParent || this.parse === ParseState.Commands;
       // A player who is through the barrier already was at it: a game still waiting there sees it so
       const waits = peer.state === AwState.Sync || (this.atBarrier && peer.state === AwState.Intersync);
       return betweenPackets && waits ? this.sync : CMD_NONE;

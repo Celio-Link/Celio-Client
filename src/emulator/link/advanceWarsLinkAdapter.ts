@@ -10,7 +10,12 @@ const SYNC_ROUND_CYCLES = FRAME_CYCLES + 1024;
 /** Without a frame from a player for this long, the link is reported as reconnecting. */
 const LINK_TIMEOUT_MS = 4000;
 
-type ModuleState = 'idle' | 'awaitPlayerSettings' | 'awaitStart' | 'running';
+enum ModuleState {
+  Idle = 'idle',
+  AwaitPlayerSettings = 'awaitPlayerSettings',
+  AwaitStart = 'awaitStart',
+  Running = 'running',
+}
 
 export class AdvanceWarsLinkAdapter implements LinkModeAdapter {
   private readonly statusSubject = new Subject<LinkStatus>();
@@ -18,7 +23,7 @@ export class AdvanceWarsLinkAdapter implements LinkModeAdapter {
   readonly status$: Observable<LinkStatus> = this.statusSubject.asObservable();
   readonly data$: Observable<DataArray> = this.dataSubject.asObservable();
 
-  private state: ModuleState = 'idle';
+  private state: ModuleState = ModuleState.Idle;
   private variant = GameVariant.Aw1;
   private seat = 0;
   private playerCount = 2;
@@ -29,7 +34,7 @@ export class AdvanceWarsLinkAdapter implements LinkModeAdapter {
   constructor(private readonly port: GbaLinkPort, private readonly now: () => number = () => performance.now()) {}
 
   get active(): boolean {
-    return this.state !== 'idle';
+    return this.state !== ModuleState.Idle;
   }
 
   command(command: Command): boolean {
@@ -43,7 +48,7 @@ export class AdvanceWarsLinkAdapter implements LinkModeAdapter {
         this.stop();
         this.variant = setMode.variant === GameVariant.Aw2 ? GameVariant.Aw2 : GameVariant.Aw1;
         this.port.setTransferHandler(rx => this.section?.transferDone(rx));
-        this.state = 'awaitPlayerSettings';
+        this.state = ModuleState.AwaitPlayerSettings;
         this.emitStatus(LinkStatus.DeviceReady);
         this.emitStatus(LinkStatus.AwaitPlayerSettings);
         return true;
@@ -53,15 +58,15 @@ export class AdvanceWarsLinkAdapter implements LinkModeAdapter {
         if (playerCount < 2 || playerCount > 4 || playerIndex >= playerCount) return true;
         this.playerCount = playerCount;
         this.seat = playerIndex;
-        if (this.state === 'awaitPlayerSettings') {
-          this.state = 'awaitStart';
+        if (this.state === ModuleState.AwaitPlayerSettings) {
+          this.state = ModuleState.AwaitStart;
           this.emitStatus(LinkStatus.HandshakeReceived);
         }
         return true;
       }
       case CommandType.StartHandshake:
-        if (this.state === 'awaitStart') {
-          this.state = 'running';
+        if (this.state === ModuleState.AwaitStart) {
+          this.state = ModuleState.Running;
           this.section = new AwSection(this, this.port, this.now, this.variant, this.seat, this.playerCount);
           this.emitStatus(LinkStatus.LinkConnected);
         }
@@ -79,10 +84,10 @@ export class AdvanceWarsLinkAdapter implements LinkModeAdapter {
   }
 
   stop(): void {
-    if (this.state === 'idle') return;
+    if (this.state === ModuleState.Idle) return;
     this.section?.end();
     this.section = null;
-    this.state = 'idle';
+    this.state = ModuleState.Idle;
     this.port.configure(LinkRole.None, 0, 2);
     this.emitStatus(LinkStatus.LinkClosed);
   }

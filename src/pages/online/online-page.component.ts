@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { TiledLayoutComponent } from '../../layout/tiled-layout.component';
+import { TileArrangement, TiledLayoutComponent } from '../../layout/tiled-layout.component';
 import { TileFrameComponent } from '../../layout/tile-frame.component';
 import { OnlinePanelComponent } from './online-panel.component';
 import { OnlinePlayerPanelComponent } from './online-player-panel.component';
@@ -13,7 +13,7 @@ import { OnlineController } from './online.controller';
   providers: [OnlineController],
   host: { class: 'flex flex-1 flex-col' },
   template: `
-    <celio-tiled-layout [slots]="controller.players()" arrangement="left-panel">
+    <celio-tiled-layout [slots]="controller.players()" [arrangement]="TileArrangement.LeftPanel">
       <celio-tile-frame left heading="Device Connection">
         <celio-device-selection (deviceReady)="controller.selectDevice($event)"
                                 (deviceDisconnect)="controller.disconnectDevice()" />
@@ -29,4 +29,5 @@ import { OnlineController } from './online.controller';
 })
 export class OnlinePageComponent {
   protected readonly controller = inject(OnlineController);
+  protected readonly TileArrangement = TileArrangement;
 }

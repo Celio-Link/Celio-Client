@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { TileFrameComponent } from '../../layout/tile-frame.component';
 import { TextBoxComponent } from '../../component/textBox/textBox.component';
-import { LocalController } from './local.controller';
+import { LocalController, LocalLinkState } from './local.controller';
 
 // Slim panel above the players: each player's connection, the link's state and Start
 @Component({
@@ -43,9 +43,9 @@ export class LocalPanelComponent {
   protected readonly message = computed(() => {
     const connected = this.controller.connectedCount();
     switch (this.controller.linkState()) {
-      case 'starting':
+      case LocalLinkState.Starting:
         return 'Starting the link';
-      case 'linked':
+      case LocalLinkState.Linked:
         return 'Linked! Go to the link room in each game.';
       default:
         return connected < 2 ? 'Connect at least two devices to link them' : `${connected} devices are ready. Press Start to link them.`;
@@ -53,13 +53,13 @@ export class LocalPanelComponent {
   });
 
   protected readonly waiting = computed(() =>
-    this.controller.linkState() === 'starting' || (this.controller.linkState() === 'idle' && this.controller.connectedCount() < 2));
+    this.controller.linkState() === LocalLinkState.Starting || (this.controller.linkState() === LocalLinkState.Idle && this.controller.connectedCount() < 2));
 
   protected readonly buttonLabel = computed(() => {
     switch (this.controller.linkState()) {
-      case 'starting':
+      case LocalLinkState.Starting:
         return 'Starting...';
-      case 'linked':
+      case LocalLinkState.Linked:
         return 'Linked';
       default:
         return 'Start';

@@ -7,12 +7,19 @@ import { TextBoxComponent } from '../../component/textBox/textBox.component';
 
 
 // The steps of the Online flow, in order. 'linked' means all steps are done.
-export const ONLINE_STEPS = ['connect', 'session', 'waiting', 'start'] as const;
-export type OnlineStep = (typeof ONLINE_STEPS)[number] | 'linked';
+export enum OnlineStep {
+  Connect = 'connect',
+  Session = 'session',
+  Waiting = 'waiting',
+  Start = 'start',
+  Linked = 'linked',
+}
+
+export const ONLINE_STEPS = [OnlineStep.Connect, OnlineStep.Session, OnlineStep.Waiting, OnlineStep.Start] as const;
 
 // Position of a step in the flow, for comparing steps
 export function onlineStepIndex(step: OnlineStep): number {
-  return step === 'linked' ? ONLINE_STEPS.length : ONLINE_STEPS.indexOf(step);
+  return step === OnlineStep.Linked ? ONLINE_STEPS.length : ONLINE_STEPS.indexOf(step);
 }
 
 @Component({
@@ -31,11 +38,11 @@ export function onlineStepIndex(step: OnlineStep): number {
               </div>
           }
           <celio-vertical-steps class="w-full pt-2">
-              <celio-step label="Connect a device" [state]="stepState('connect')">
+              <celio-step label="Connect a device" [state]="stepState(OnlineStep.Connect)">
                   <celio-text-box class="mt-auto" text="Waiting for a device to connect to the browser"
                                   [waiting]="true"/>
               </celio-step>
-              <celio-step label="Join session" [state]="stepState('session')">
+              <celio-step label="Join session" [state]="stepState(OnlineStep.Session)">
                   <div class="box box-fine waiting relative mt-auto min-h-[calc(2lh+15px+20px)] font-Gen3 text-2xl">
                       <!-- Bobbing arrow in the lower right corner, like the game's "continue" marker -->
                       <img src="../../../public/assets/down_arrow.png" alt=""
@@ -87,10 +94,10 @@ export function onlineStepIndex(step: OnlineStep): number {
                       </div>
                   </div>
               </celio-step>
-              <celio-step label="Wait for players" [state]="stepState('waiting')">
+              <celio-step label="Wait for players" [state]="stepState(OnlineStep.Waiting)">
                   <celio-text-box class="mt-auto" text="Waiting for Players" [waiting]="true"/>
               </celio-step>
-              <celio-step label="Ready" [state]="stepState('start')">
+              <celio-step label="Ready" [state]="stepState(OnlineStep.Start)">
                   <celio-text-box class="mt-auto" text="Link established! If you haven't already, connect the
             Link-Cable to your Gameboy Advance and talk to the Pokémon Center clerk."/>
               </celio-step>
@@ -104,11 +111,13 @@ export class OnlinePanelComponent {
 
   // How a step looks, derived from the controller's current step. Reads a signal, so the
   // panel re-renders whenever the controller moves the step.
+  protected readonly OnlineStep = OnlineStep;
+
   protected stepState(step: OnlineStep): StepState {
     const current = onlineStepIndex(this.controller.step());
     const index = onlineStepIndex(step);
-    if (index < current) return 'done';
-    return index === current ? 'active' : 'todo';
+    if (index < current) return StepState.Done;
+    return index === current ? StepState.Active : StepState.Todo;
   }
 }
 

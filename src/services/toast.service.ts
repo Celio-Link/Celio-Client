@@ -1,7 +1,11 @@
 import { Injectable } from '@angular/core';
 import { Subject } from 'rxjs';
 
-export type ToastType = 'warning' | 'error' | 'info';
+export enum ToastType {
+  Warning = 'warning',
+  Error = 'error',
+  Info = 'info',
+}
 
 export interface ToastMessage {
   text: string;
@@ -17,7 +21,7 @@ export class ToastService {
 
   toast$ = this.toastSubject.asObservable();
 
-  show(text: string, type: ToastMessage['type'] = 'warning', duration = 3000) {
+  show(text: string, type: ToastMessage['type'] = ToastType.Warning, duration = 3000) {
     this.toastSubject.next({ text, type, duration });
   }
 }

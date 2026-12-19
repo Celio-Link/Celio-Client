@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LinkExchangeSession } from '../../shared/linkExchange/linkExchangeSession';
 import { PlayerSessionService, PlayerState, PlayerUpdate, SessionState } from '../../services/playersession.service';
 import { SocketIOService } from '../../services/socketIO.service';
-import { ToastService } from '../../services/toast.service';
+import {ToastService, ToastType} from '../../services/toast.service';
 import { OnlineStep, onlineStepIndex } from './online-panel.component';
 import { StatusEmitterAbstract } from '../../shared/linkExchange/statusEmitter/statusEmitter.abstract';
 import { OnlinePlayer } from './online-player-panel.component';
@@ -31,7 +31,7 @@ export class OnlineController {
 
   readonly players = signal<OnlinePlayer[]>(emptyPlayers());
 
-  readonly step = signal<OnlineStep>('connect');
+  readonly step = signal<OnlineStep>(OnlineStep.Connect);
 
   private linkSession: LinkExchangeSession | undefined = undefined;
   private statusEmitter: StatusEmitterAbstract | undefined = undefined;
@@ -39,13 +39,13 @@ export class OnlineController {
   constructor() {
     this.playerSessionService.partnerEvents$
       .pipe(take(1), takeUntilDestroyed())
-      .subscribe(() => { this.step.set('start'); }
+      .subscribe(() => { this.step.set(OnlineStep.Start); }
     );
 
     this.playerSessionService.sessionClose$
       .pipe(takeUntilDestroyed())
       .subscribe(() => {
-        this.toastService.show('Session has ended', 'info');
+        this.toastService.show('Session has ended', ToastType.Info);
         this.endSession();
       });
 
@@ -60,7 +60,7 @@ export class OnlineController {
 
   selectDevice(statusEmitter: StatusEmitterAbstract): void {
     this.statusEmitter = statusEmitter;
-    this.step.set("session");
+    this.step.set(OnlineStep.Session);
   }
 
   async disconnectDevice(): Promise<void> {
@@ -68,7 +68,7 @@ export class OnlineController {
     this.leaveSession();
     this.statusEmitter = undefined;
     this.players.set(emptyPlayers());
-    this.step.set('connect');
+    this.step.set(OnlineStep.Connect);
     await statusEmitter?.disconnect();
     statusEmitter?.destroy();
   }
@@ -100,17 +100,17 @@ export class OnlineController {
     const id = this.sessionId();
     if (!id) return;
     navigator.clipboard.writeText(id);
-    this.toastService.show('Session Id copied', 'info', 1800);
+    this.toastService.show('Session Id copied', ToastType.Info, 1800);
   }
 
   private async startSession(sessionRequest: () => Promise<SessionState>): Promise<void> {
     if (!(await this.socket.connect())) {
-      this.toastService.show('Could not connect to Server', 'error', 4000);
+      this.toastService.show('Could not connect to Server', ToastType.Error, 4000);
       console.error('Could not connect to Server');
       return;
     }
 
-    this.step.set('waiting');
+    this.step.set(OnlineStep.Waiting);
 
     try {
       const session = await sessionRequest();
@@ -126,10 +126,10 @@ export class OnlineController {
       );
       this.setLinkSession(new LinkExchangeSession(new CommandEmitterSocketIO(this.socket), this.statusEmitter!));
     } catch (error) {
-      this.toastService.show(String(error), 'error', 4000);
+      this.toastService.show(String(error), ToastType.Error, 4000);
       console.error(error);
       this.socket.disconnect();
-      this.step.set('session');
+      this.step.set(OnlineStep.Session);
     }
   }
 
@@ -139,8 +139,8 @@ export class OnlineController {
     this.linkSession = undefined;
     this.sessionId.set(null);
     this.players.set(emptyPlayers());
-    if (onlineStepIndex(this.step()) > onlineStepIndex('session')) {
-      this.step.set('session');
+    if (onlineStepIndex(this.step()) > onlineStepIndex(OnlineStep.Session)) {
+      this.step.set(OnlineStep.Session);
     }
   }
 }

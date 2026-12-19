@@ -102,8 +102,16 @@ export class SeatQueues {
   }
 }
 
-type TransiveState = 'crc' | 'command' | 'handshake';
-type HandshakeState = 'disabled' | 'enabled' | 'connect';
+enum TransiveState {
+  Crc = 'crc',
+  Command = 'command',
+  Handshake = 'handshake',
+}
+enum HandshakeState {
+  Disabled = 'disabled',
+  Enabled = 'enabled',
+  Connect = 'connect',
+}
 
 export class PacketLayer {
   receivedHandshake = LINK_HANDSHAKE_DISABLE;
@@ -114,8 +122,8 @@ export class PacketLayer {
   /** After every 8-word command window: the game's words and the other players' words per transfer. */
   onWindow: ((received: number[], transmitted: number[][]) => void) | null = null;
 
-  private state: TransiveState = 'handshake';
-  private handshakeState: HandshakeState = 'disabled';
+  private state: TransiveState = TransiveState.Handshake;
+  private handshakeState: HandshakeState = HandshakeState.Disabled;
   // The first checksum after the handshake is always the handshake word
   private crc = LINK_SLAVE_HANDSHAKE;
   private timing = 0;
@@ -127,11 +135,11 @@ export class PacketLayer {
   constructor(readonly seat: number, readonly playerCount: number, private queues: SeatQueues) {}
 
   enableHandshake(): void {
-    this.handshakeState = 'enabled';
+    this.handshakeState = HandshakeState.Enabled;
   }
 
   connectHandshake(): void {
-    this.handshakeState = 'connect';
+    this.handshakeState = HandshakeState.Connect;
   }
 
   isHandshakeEnabled(): boolean {
@@ -141,11 +149,11 @@ export class PacketLayer {
   /** The words for the next transfer. */
   transmit(): NextTransmit {
     switch (this.state) {
-      case 'crc':
+      case TransiveState.Crc:
         return { values: this.transmitCrc(), timing: this.timing };
-      case 'command':
+      case TransiveState.Command:
         return { values: this.transmitCommand(), timing: this.timing };
-      case 'handshake':
+      case TransiveState.Handshake:
         return { values: this.transmitHandshake(), timing: this.timing };
     }
   }
@@ -158,25 +166,25 @@ export class PacketLayer {
 
   private receive(rx: number): void {
     switch (this.state) {
-      case 'crc':
+      case TransiveState.Crc:
         // The game's checksum isn't needed: the link sends its own
         break;
-      case 'command':
+      case TransiveState.Command:
         this.receivedCommand[this.commandIndex] = rx;
         this.crc = (this.crc + rx) & 0xFFFF;
         this.commandIndex++;
         break;
-      case 'handshake':
+      case TransiveState.Handshake:
         this.receivedHandshake = rx;
         break;
     }
   }
 
   private transmitHandshake(): number[] {
-    const value = this.handshakeState === 'disabled' ? LINK_HANDSHAKE_DISABLE : LINK_SLAVE_HANDSHAKE;
+    const value = this.handshakeState === HandshakeState.Disabled ? LINK_HANDSHAKE_DISABLE : LINK_SLAVE_HANDSHAKE;
     const values: number[] = [];
     for (let i = 0; i < this.playerCount - 1; i++) {
-      values.push(this.handshakeState === 'connect' && i === 0 ? LINK_MASTER_HANDSHAKE : value);
+      values.push(this.handshakeState === HandshakeState.Connect && i === 0 ? LINK_MASTER_HANDSHAKE : value);
     }
     return values;
   }
@@ -198,30 +206,30 @@ export class PacketLayer {
   private transiveDone(rx: number, tx: number[]): void {
     const players = this.playerCount - 2;
     switch (this.state) {
-      case 'handshake':
+      case TransiveState.Handshake:
         this.transmittedHandshake = tx;
         this.receivedHandshake = rx;
         this.timing = TIMING_HANDSHAKE[players];
         if (rx === LINK_MASTER_HANDSHAKE || tx[0] === LINK_MASTER_HANDSHAKE) {
-          this.state = 'crc';
+          this.state = TransiveState.Crc;
           this.timing = TIMING_COMMAND_BYTES[players];
         }
         this.onHandshake?.();
         break;
 
-      case 'crc':
-        this.state = 'command';
+      case TransiveState.Crc:
+        this.state = TransiveState.Command;
         this.crc = 0;
         break;
 
-      case 'command': {
+      case TransiveState.Command: {
         if (this.commandIndex === COMMAND_WORDS - 1) {
           this.timing = TIMING_BETWEEN_COMMANDS[players];
         }
         if (this.commandIndex !== COMMAND_WORDS) return;
         this.commandIndex = 0;
         this.transmitCommandIndex = 0;
-        this.state = 'crc';
+        this.state = TransiveState.Crc;
         this.timing = TIMING_COMMAND_BYTES[players];
         const received = this.receivedCommand.slice();
         const transmitted = this.transmittedCommand.map(values => values.slice());

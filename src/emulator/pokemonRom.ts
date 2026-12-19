@@ -4,8 +4,21 @@
  * plays any ROM; these tell the player which game they loaded.
  */
 
-export type PokemonGame = 'Ruby' | 'Sapphire' | 'Emerald' | 'FireRed' | 'LeafGreen';
-export type PokemonLanguage = 'Japanese' | 'English' | 'French' | 'German' | 'Italian' | 'Spanish';
+export enum PokemonGame {
+  Ruby = 'Ruby',
+  Sapphire = 'Sapphire',
+  Emerald = 'Emerald',
+  FireRed = 'FireRed',
+  LeafGreen = 'LeafGreen',
+}
+export enum PokemonLanguage {
+  Japanese = 'Japanese',
+  English = 'English',
+  French = 'French',
+  German = 'German',
+  Italian = 'Italian',
+  Spanish = 'Spanish',
+}
 
 export interface PokemonRom {
   /** CRC-32 of the ROM, 8 lowercase hex digits; also the id it is kept under */
@@ -20,20 +33,20 @@ export interface PokemonRom {
 }
 
 const GAMES: Record<string, PokemonGame> = {
-  AXV: 'Ruby',
-  AXP: 'Sapphire',
-  BPE: 'Emerald',
-  BPR: 'FireRed',
-  BPG: 'LeafGreen',
+  AXV: PokemonGame.Ruby,
+  AXP: PokemonGame.Sapphire,
+  BPE: PokemonGame.Emerald,
+  BPR: PokemonGame.FireRed,
+  BPG: PokemonGame.LeafGreen,
 };
 
 const LANGUAGES: Record<string, PokemonLanguage> = {
-  J: 'Japanese',
-  E: 'English',
-  F: 'French',
-  D: 'German',
-  I: 'Italian',
-  S: 'Spanish',
+  J: PokemonLanguage.Japanese,
+  E: PokemonLanguage.English,
+  F: PokemonLanguage.French,
+  D: PokemonLanguage.German,
+  I: PokemonLanguage.Italian,
+  S: PokemonLanguage.Spanish,
 };
 
 const KNOWN_DUMPS: [crc32: string, code: string, revision: number, name: string][] = [
@@ -131,5 +144,5 @@ export function knownRom(crc: string): PokemonRom | undefined {
 /** "Pokémon FireRed", with the language for anything but English. */
 export function romTitle(rom: PokemonRom): string {
   const title = 'Pokémon ' + rom.game;
-  return rom.language === 'English' ? title : `${title} (${rom.language})`;
+  return rom.language === PokemonLanguage.English ? title : `${title} (${rom.language})`;
 }

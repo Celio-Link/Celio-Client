@@ -11,7 +11,12 @@ import {decodeText} from './pkmnFile';
 // It answers as a game of the game's own region too: Emerald and FireRed/LeafGreen trade with
 // each other only once both players are far enough in the story (GetGameProgressForLinkTrade).
 
-export type TradePhase = 'linkup' | 'room' | 'menu' | 'trading';
+export enum TradePhase {
+  Linkup = 'linkup',
+  Room = 'room',
+  Menu = 'menu',
+  Trading = 'trading',
+}
 
 export interface TradeParty {
   mons: Uint8Array[];      // encrypted 100-byte party structures, one to six
@@ -207,7 +212,7 @@ export class CableTradePartner implements CablePartner {
       case LINKTYPE.TRADE_SETUP:
         this.seated = false;
         this.trade = null;
-        this.setPhase('linkup');
+        this.setPhase(TradePhase.Linkup);
         s.waiting = {packets: SETTLE_PACKETS, run: () => this.request(s, REQUEST.SIZE_100, trainerCard(version), TRAINER_CARD_SIZE)};
         break;
       case LINKTYPE.TRADE_CONNECTING:
@@ -215,7 +220,7 @@ export class CableTradePartner implements CablePartner {
         s.waiting = {packets: SETTLE_PACKETS, run: () => this.partyRound(s)};
         break;
       case LINKTYPE.TRADE_DISCONNECTED:
-        this.setPhase('trading');
+        this.setPhase(TradePhase.Trading);
         break;
     }
   }
@@ -245,7 +250,7 @@ export class CableTradePartner implements CablePartner {
     const mons = Array.from({length: 6}, (_, i) => s.party.slice(i * MON_SIZE, (i + 1) * MON_SIZE));
     this.options.events.gameParty?.(mons.filter(mon => mon.some(b => b !== 0)));
     this.options.events.gameOffer?.(null);
-    this.setPhase('menu');
+    this.setPhase(TradePhase.Menu);
   }
 
   // The game as player 1 of the trade menu: player 0 decides on both players' choices.
@@ -266,7 +271,7 @@ export class CableTradePartner implements CablePartner {
         this.trade = s.offer;
         s.offer = null;
         s.queue.push(...menuBlock(TRADECMD.START_TRADE));
-        this.setPhase('trading');
+        this.setPhase(TradePhase.Trading);
         break;
       case TRADECMD.READY_CANCEL_TRADE:
         s.offer = null;
@@ -292,7 +297,7 @@ export class CableTradePartner implements CablePartner {
     }
     if (s.inRoom) return;
     s.inRoom = true;
-    this.setPhase('room');
+    this.setPhase(TradePhase.Room);
     if (!this.seated) {
       // From player 0's spot in the doorway to the left chair
       this.seated = true;

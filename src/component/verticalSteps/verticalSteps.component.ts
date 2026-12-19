@@ -5,7 +5,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
  *
  * Usage:
  *   <celio-vertical-steps>
- *     <celio-step label="Join a session" state="active"> ...UI... </celio-step>
+ *     <celio-step label="Join a session" [state]="StepState.Active"> ...UI... </celio-step>
  *     <celio-step label="Start link" />
  *   </celio-vertical-steps>
  *

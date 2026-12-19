@@ -2,7 +2,7 @@ import {Component, ElementRef, EventEmitter, HostListener, Input, OnDestroy, OnI
 import {EmulatorService} from '../../services/emulator.service';
 import {EmulatorPlayer} from '../../services/emulator/emulatorPlayer';
 import {EmulatorWindowService} from '../../services/emulatorWindow.service';
-import {ToastService} from '../../services/toast.service';
+import {ToastService, ToastType} from '../../services/toast.service';
 import {GameSeries} from '../../emulator/emulatorGame';
 
 /**
@@ -25,7 +25,8 @@ export class EmulatorComponent implements OnInit, OnDestroy {
   /** Whose emulator this is: 0 for Player 1, the only one outside the Local page. */
   @Input() player = 0;
   /** The games the page links: the emulator links any ROM it plays as this series. */
-  @Input() series: GameSeries = 'pokemon';
+  @Input() series: GameSeries = GameSeries.Pokemon;
+  protected readonly GameSeries = GameSeries;
 
   /** The link mode is running: the game can't be changed, reset, given another save or closed. */
   @Input() linked = false;
@@ -181,13 +182,13 @@ export class EmulatorComponent implements OnInit, OnDestroy {
       return;
     }
     const result = await this.service.openFiles(files, this.series);
-    if (!result.ok) this.toast.show(result.message, 'error', 5000);
-    else if (result.notice) this.toast.show(result.notice, 'warning', 6000);
+    if (!result.ok) this.toast.show(result.message, ToastType.Error, 5000);
+    else if (result.notice) this.toast.show(result.notice, ToastType.Warning, 6000);
   }
 
   protected async play(id: string): Promise<void> {
     const result = await this.service.playStored(id, this.series);
-    if (!result.ok) this.toast.show(result.message, 'error', 5000);
+    if (!result.ok) this.toast.show(result.message, ToastType.Error, 5000);
   }
 
   protected async remove(id: string, unsaved: boolean): Promise<void> {

@@ -26,9 +26,11 @@ interface DeviceOption {
 export class DeviceSelectionComponent {
 
   /** Whose device this is: this player's GB-Link or emulator. 0 for Player 1. */
+  protected readonly DeviceKind = DeviceKind;
+
   readonly player = input(0);
 
-  readonly allowed = input<readonly DeviceKind[]>(['gba', 'mgba', 'browser', 'switch']);
+  readonly allowed = input<readonly DeviceKind[]>([DeviceKind.Gba, DeviceKind.Mgba, DeviceKind.Browser, DeviceKind.Switch]);
   readonly selected = input<DeviceKind | null>(null);
 
   readonly deviceSelected = output<DeviceKind>();
@@ -43,10 +45,10 @@ export class DeviceSelectionComponent {
   protected readonly message = signal(DEFAULT_MESSAGE);
 
   private readonly options: DeviceOption[] = [
-    { kind: 'gba', label: 'Gameboy Advance' },
-    { kind: 'switch', label: 'Nintendo Switch' },
-    { kind: 'mgba', label: 'mGBA', desktopOnly: true },
-    { kind: 'browser', label: 'Browser' },
+    { kind: DeviceKind.Gba, label: 'Gameboy Advance' },
+    { kind: DeviceKind.Switch, label: 'Nintendo Switch' },
+    { kind: DeviceKind.Mgba, label: 'mGBA', desktopOnly: true },
+    { kind: DeviceKind.Browser, label: 'Browser' },
   ];
 
   protected readonly visibleOptions = computed(() =>

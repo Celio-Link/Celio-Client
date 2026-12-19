@@ -34,8 +34,17 @@ const DISABLE_TIMEOUT_MS = 100;
 const FRAME_CYCLES = 280896;
 const COMMAND_GAP_CYCLES = 197 * 64;
 
-type ModuleState = 'idle' | 'awaitPlayerSettings' | 'running';
-type SectionPhase = 'awaitGbaHandshake' | 'awaitStartHandshake' | 'awaitConnect' | 'linked';
+enum ModuleState {
+  Idle = 'idle',
+  AwaitPlayerSettings = 'awaitPlayerSettings',
+  Running = 'running',
+}
+enum SectionPhase {
+  AwaitGbaHandshake = 'awaitGbaHandshake',
+  AwaitStartHandshake = 'awaitStartHandshake',
+  AwaitConnect = 'awaitConnect',
+  Linked = 'linked',
+}
 
 export class OnlineLinkAdapter implements LinkModeAdapter {
   private readonly statusSubject = new Subject<LinkStatus>();
@@ -43,7 +52,7 @@ export class OnlineLinkAdapter implements LinkModeAdapter {
   readonly status$: Observable<LinkStatus> = this.statusSubject.asObservable();
   readonly data$: Observable<DataArray> = this.dataSubject.asObservable();
 
-  private state: ModuleState = 'idle';
+  private state: ModuleState = ModuleState.Idle;
   private seat = 0;
   private playerCount = 2;
   private readonly queues = new SeatQueues();
@@ -55,7 +64,7 @@ export class OnlineLinkAdapter implements LinkModeAdapter {
 
   /** True while the online mode runs, from SetMode until it closes. */
   get active(): boolean {
-    return this.state !== 'idle';
+    return this.state !== ModuleState.Idle;
   }
 
   /** A command for the adapter. Returns false for one an emulated GBA doesn't take. */
@@ -68,7 +77,7 @@ export class OnlineLinkAdapter implements LinkModeAdapter {
         if ((command as SetModeCommand).mode !== LinkMode.onlineLink) return false;
         this.stop();
         this.port.setTransferHandler(rx => this.section?.transferDone(rx));
-        this.state = 'awaitPlayerSettings';
+        this.state = ModuleState.AwaitPlayerSettings;
         this.emitStatus(LinkStatus.DeviceReady);
         this.emitStatus(LinkStatus.AwaitPlayerSettings);
         return true;
@@ -77,8 +86,8 @@ export class OnlineLinkAdapter implements LinkModeAdapter {
         if (playerCount < 2 || playerCount > 4 || playerIndex >= playerCount) return true;
         this.playerCount = playerCount;
         this.seat = playerIndex;
-        if (this.state === 'awaitPlayerSettings') {
-          this.state = 'running';
+        if (this.state === ModuleState.AwaitPlayerSettings) {
+          this.state = ModuleState.Running;
           this.startSection();
         }
         return true;
@@ -96,17 +105,17 @@ export class OnlineLinkAdapter implements LinkModeAdapter {
 
   /** A data packet from the other players. */
   receive(data: ArrayLike<number>): void {
-    if (this.state !== 'idle') this.queues.receive(data);
+    if (this.state !== ModuleState.Idle) this.queues.receive(data);
   }
 
   /** Ends the online mode, as a Cancel does. */
   stop(): void {
-    if (this.state === 'idle') return;
+    if (this.state === ModuleState.Idle) return;
     this.section?.end();
     this.section = null;
     if (this.reconnectTimer !== null) clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;
-    this.state = 'idle';
+    this.state = ModuleState.Idle;
     this.port.configure(LinkRole.None, 0, 2);
     this.emitStatus(LinkStatus.LinkClosed);
   }
@@ -131,7 +140,7 @@ export class OnlineLinkAdapter implements LinkModeAdapter {
     this.emitStatus(LinkStatus.LinkReconnecting);
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
-      if (this.state === 'running') this.startSection();
+      if (this.state === ModuleState.Running) this.startSection();
     }, RECONNECT_DELAY_MS);
   }
 
@@ -158,7 +167,7 @@ export class OnlineLinkAdapter implements LinkModeAdapter {
 /** One link session of the game, from its handshake until it closes the link (UsbSection). */
 class LinkSection {
   readonly layer: PacketLayer;
-  private phase: SectionPhase = 'awaitGbaHandshake';
+  private phase: SectionPhase = SectionPhase.AwaitGbaHandshake;
   private current: NextTransmit;
   private ended = false;
   private draining = false;
@@ -249,22 +258,22 @@ class LinkSection {
   /** Follows the handshake until the game is linked, reporting each step. */
   private establish(): void {
     const layer = this.layer;
-    if (this.phase === 'awaitGbaHandshake') {
+    if (this.phase === SectionPhase.AwaitGbaHandshake) {
       if (layer.receivedHandshake !== LINK_SLAVE_HANDSHAKE) return;
       this.adapter.emitStatus(LinkStatus.HandshakeReceived);
-      this.phase = 'awaitStartHandshake';
+      this.phase = SectionPhase.AwaitStartHandshake;
     }
-    if (this.phase === 'awaitStartHandshake') {
+    if (this.phase === SectionPhase.AwaitStartHandshake) {
       if (!layer.isHandshakeEnabled()) return;
-      this.phase = 'awaitConnect';
+      this.phase = SectionPhase.AwaitConnect;
     }
-    if (this.phase === 'awaitConnect') {
+    if (this.phase === SectionPhase.AwaitConnect) {
       const connected = this.seat !== 0
         ? layer.transmittedHandshake[0] === LINK_MASTER_HANDSHAKE
         : layer.receivedHandshake === LINK_MASTER_HANDSHAKE;
       if (!connected) return;
       this.adapter.emitStatus(LinkStatus.LinkConnected);
-      this.phase = 'linked';
+      this.phase = SectionPhase.Linked;
     }
   }
 

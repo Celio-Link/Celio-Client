@@ -5,12 +5,16 @@ import { StatusEmitterAbstract } from '../../../../../shared/linkExchange/status
 import { StatusEmitterWebsocket } from '../../../../../shared/linkExchange/statusEmitter/statusEmitter.websocket';
 import { LinkDeviceUtils } from '../../../../../shared/linkDeviceUtils';
 import { EmulatorSelectionService } from '../../../../../services/emulatorSelection.service';
-import { ToastService } from '../../../../../services/toast.service';
+import {ToastService, ToastType} from '../../../../../services/toast.service';
 
 const SCRIPT_RELEASES_URL = 'https://github.com/Exormeter/mGBA_celio_edition/releases/';
 
 // 'setup': load the script into mGBA, 'waiting': for the script's local server, 'connected': linked to it
-type MgbaPhase = 'setup' | 'waiting' | 'connected';
+enum MgbaPhase {
+  Setup,
+  Waiting,
+  Connected,
+}
 
 /**
  * Connects the desktop mGBA as the linked device. Our script runs a local WebSocket server
@@ -31,7 +35,8 @@ export class MgbaWizardComponent implements DeviceWizard, OnInit {
   private readonly emulatorSelection = inject(EmulatorSelectionService);
   private readonly toastService = inject(ToastService);
 
-  protected readonly phase = signal<MgbaPhase>('setup');
+  protected readonly phase = signal<MgbaPhase>(MgbaPhase.Setup);
+  protected readonly MgbaPhase = MgbaPhase;
   protected readonly scriptReleasesUrl = SCRIPT_RELEASES_URL;
 
   private websocket: StatusEmitterWebsocket | undefined;
@@ -52,7 +57,7 @@ export class MgbaWizardComponent implements DeviceWizard, OnInit {
   }
 
   protected waitForServer(): void {
-    this.phase.set('waiting');
+    this.phase.set(MgbaPhase.Waiting);
     this.message.emit({ text: 'Waiting for mGBA to start the server', waiting: true });
 
     this.closeWebsocket();
@@ -74,20 +79,20 @@ export class MgbaWizardComponent implements DeviceWizard, OnInit {
         if (!passedCheck) {
           this.emulatorSelection.setSetupComplete(false);
           this.closeWebsocket();
-          this.phase.set('setup');
+          this.phase.set(MgbaPhase.Setup);
           this.message.emit({ text: 'Please load the newest script version.' });
-          this.toastService.show('Please download the newest script version.', 'error', 3000);
+          this.toastService.show('Please download the newest script version.', ToastType.Error, 3000);
           return;
         }
         this.emulatorSelection.setSetupComplete(true);
-        this.phase.set('connected');
+        this.phase.set(MgbaPhase.Connected);
         this.message.emit({ text: 'Connected!' });
         return LinkDeviceUtils.tryEnableLinkMode(websocket).then(() => {
           if (!this.closing) this.ready.emit(websocket);
         });
       })
       .catch((error) => {
-        this.toastService.show(String(error), 'error', 4000);
+        this.toastService.show(String(error), ToastType.Error, 4000);
         console.error(error);
       });
   }

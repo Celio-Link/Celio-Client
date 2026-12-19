@@ -6,15 +6,24 @@ import { LinkDeviceUtils } from '../../../../../shared/linkDeviceUtils';
 import { EmulatorComponent } from '../../../../emulator/emulator.component';
 import { EmulatorService } from '../../../../../services/emulator.service';
 import { EmulatorPlayer } from '../../../../../services/emulator/emulatorPlayer';
-import { ToastService } from '../../../../../services/toast.service';
+import {ToastService, ToastType} from '../../../../../services/toast.service';
+import { GameSeries } from '../../../../../emulator/emulatorGame';
 
 // 'loading': the emulator itself, 'pick': choose a game, 'linking': enabling link mode, 'connected': ready
-type BrowserPhase = 'loading' | 'pick' | 'linking' | 'connected';
-type DropTarget = 'rom' | 'save';
+enum BrowserPhase {
+  Loading = 'loading',
+  Pick = 'pick',
+  Linking = 'linking',
+  Connected = 'connected',
+}
+enum DropTarget {
+  Rom = 'rom',
+  Save = 'save',
+}
 
-const SERIES = 'pokemon';
+const SERIES = GameSeries.Pokemon;
 
-const EXTENSIONS: Record<DropTarget, RegExp> = { rom: /\.gba$/i, save: /\.sav$/i };
+const EXTENSIONS: Record<DropTarget, RegExp> = { [DropTarget.Rom]: /\.gba$/i, [DropTarget.Save]: /\.sav$/i };
 
 /**
  * The emulator in the page as the linked device. <celio-emulator> chooses the game and plays it right
@@ -38,7 +47,9 @@ export class BrowserWizardComponent implements DeviceWizard, OnInit {
   private readonly emulators = inject(EmulatorService);
   private readonly toastService = inject(ToastService);
 
-  protected readonly phase = signal<BrowserPhase>('loading');
+  protected readonly phase = signal<BrowserPhase>(BrowserPhase.Loading);
+  protected readonly BrowserPhase = BrowserPhase;
+  protected readonly DropTarget = DropTarget;
   // The files dropped or chosen, until the game starts
   protected readonly rom = signal<File | null>(null);
   protected readonly save = signal<File | null>(null);
@@ -100,7 +111,7 @@ export class BrowserWizardComponent implements DeviceWizard, OnInit {
     effect(() => {
       const hasGame = !!this.emulatorService.game();
       untracked(() => {
-        if (this.phase() === 'loading') return;
+        if (this.phase() === BrowserPhase.Loading) return;
         if (hasGame) this.gameLoaded();
         else this.gameClosed();
       });
@@ -111,12 +122,12 @@ export class BrowserWizardComponent implements DeviceWizard, OnInit {
     this.message.emit({ text: 'Loading the emulator', waiting: true });
     if (!(await this.emulatorService.prepare())) {
       if (this.destroyed) return;
-      this.toastService.show('The emulator didn\'t load. Check your connection and try again.', 'error', 5000);
+      this.toastService.show('The emulator didn\'t load. Check your connection and try again.', ToastType.Error, 5000);
       this.cancel.emit();
       return;
     }
     if (this.destroyed) return;
-    this.phase.set('pick');
+    this.phase.set(BrowserPhase.Pick);
     if (this.emulatorService.game()) this.gameLoaded();
     else this.message.emit({ text: 'Choose your game and its save.', arrow: true });
   }
@@ -144,21 +155,21 @@ export class BrowserWizardComponent implements DeviceWizard, OnInit {
     const rom = this.rom() ?? (last ? await this.emulatorService.keptRom(last.id) : null);
     if (this.destroyed) return;
     if (!rom) {
-      this.toastService.show('That game isn\'t kept in this browser any more. Drop its .gba file.', 'error', 5000);
+      this.toastService.show('That game isn\'t kept in this browser any more. Drop its .gba file.', ToastType.Error, 5000);
       return;
     }
     // Without a save file the kept one continues
     const save = this.save();
     const result = await this.emulatorService.openFiles(save ? [rom, save] : [rom], SERIES);
     if (this.destroyed) return;
-    if (!result.ok) this.toastService.show(result.message, 'error', 5000);
-    else if (result.notice) this.toastService.show(result.notice, 'warning', 6000);
+    if (!result.ok) this.toastService.show(result.message, ToastType.Error, 5000);
+    else if (result.notice) this.toastService.show(result.notice, ToastType.Warning, 6000);
   }
 
   private async replaceKeptSave(save: File, id: string): Promise<void> {
     const result = await this.emulatorService.replaceKeptSave(id, save, SERIES);
     if (this.destroyed || result.ok) return;
-    this.toastService.show(result.message, 'error', 5000);
+    this.toastService.show(result.message, ToastType.Error, 5000);
     // Not this game's save: it isn't used either
     if (this.save() === save) this.save.set(null);
   }
@@ -168,7 +179,7 @@ export class BrowserWizardComponent implements DeviceWizard, OnInit {
     const rom = files.find((file) => EXTENSIONS.rom.test(file.name));
     const save = files.find((file) => EXTENSIONS.save.test(file.name));
     if (!rom && !save) {
-      this.toastService.show(target === 'rom' ? 'That isn\'t a game. Drop a .gba file.' : 'That isn\'t a save. Drop a .sav file.', 'error', 4000);
+      this.toastService.show(target === DropTarget.Rom ? 'That isn\'t a game. Drop a .gba file.' : 'That isn\'t a save. Drop a .sav file.', ToastType.Error, 4000);
       return;
     }
     if (rom) {
@@ -197,19 +208,19 @@ export class BrowserWizardComponent implements DeviceWizard, OnInit {
     if (this.device || !adapter) return;
 
     const device = (this.device = new StatusEmitterEmulator(adapter));
-    this.phase.set('linking');
+    this.phase.set(BrowserPhase.Linking);
     this.message.emit({ text: 'Starting link mode', waiting: true });
     LinkDeviceUtils.tryEnableLinkMode(device)
       .then(() => {
         if (this.destroyed || this.device !== device) return;
-        this.phase.set('connected');
+        this.phase.set(BrowserPhase.Connected);
         this.message.emit({ text: 'Connected!' });
         this.handedOver = true;
         this.ready.emit(device);
       })
       .catch((error) => {
         if (this.destroyed) return;
-        this.toastService.show(String(error?.message ?? error), 'error', 4000);
+        this.toastService.show(String(error?.message ?? error), ToastType.Error, 4000);
         console.error(error);
       });
   }
@@ -227,7 +238,7 @@ export class BrowserWizardComponent implements DeviceWizard, OnInit {
     this.rom.set(null);
     this.romId.set(null);
     this.save.set(null);
-    this.phase.set('pick');
+    this.phase.set(BrowserPhase.Pick);
     this.message.emit({ text: 'Choose your game and its save.' });
   }
 }

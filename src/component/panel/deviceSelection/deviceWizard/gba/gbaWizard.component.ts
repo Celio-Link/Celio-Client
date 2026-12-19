@@ -6,7 +6,7 @@ import {ConnectionMode, ConnectResult, LinkDeviceService} from '../../../../../s
 import {LinkDeviceConnection} from '../../../../../services/linkDevice/linkDeviceConnection';
 import {StatusEmitterLinkDevice} from '../../../../../shared/linkExchange/statusEmitter/statusEmitter.linkDevice';
 import {firmwareAtLeast, LinkDeviceUtils, MIN_FIRMWARE} from '../../../../../shared/linkDeviceUtils';
-import {ToastService} from '../../../../../services/toast.service';
+import {ToastService, ToastType} from '../../../../../services/toast.service';
 
 
 @Component({
@@ -72,7 +72,7 @@ export class GbaWizardComponent implements DeviceWizard, OnInit {
         this.ready.emit(statusEmitter);
       })
       .catch(error => {
-        this.toastService.show(error, 'error', 4000)
+        this.toastService.show(error, ToastType.Error, 4000)
         console.error(error);
         LinkDeviceUtils.sendCancel(statusEmitter).then(() => {
           this.disconnected.emit();
@@ -92,7 +92,7 @@ export class GbaWizardComponent implements DeviceWizard, OnInit {
     this.linkDevices.connect(this.player(), kind)
       .then(async result => {
           if (result === ConnectResult.InUse) {
-            this.toastService.show('This GB-Link is already in use on this page', 'error', 4000);
+            this.toastService.show('This GB-Link is already in use on this page', ToastType.Error, 4000);
             return;
           }
           const connection = this.connection;

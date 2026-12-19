@@ -18,13 +18,16 @@ interface PlacedSlot<T> {
  * - 'left-panel': the content marked `left` gets the whole left column, all slots share the right one.
  *                 For modes with one local panel (e.g. the device connection) and remote players.
  */
-export type TileArrangement = 'alternate' | 'left-panel';
+export enum TileArrangement {
+  Alternate = 'alternate',
+  LeftPanel = 'left-panel',
+}
 
 /**
  * Mode-independent page layout: one center panel with the player panels around it.
  *
  * Usage:
- *   <celio-tiled-layout [slots]="seats" arrangement="left-panel">
+ *   <celio-tiled-layout [slots]="seats" [arrangement]="TileArrangement.LeftPanel">
  *     <ng-template #tile let-seat> ...panel for one slot... </ng-template>
  *     <my-mode-panel center />
  *     <my-local-panel left />   <!-- only with 'left-panel' -->
@@ -43,7 +46,7 @@ export type TileArrangement = 'alternate' | 'left-panel';
   },
   template: `
     <div class="contents md:flex md:flex-col md:gap-4">
-      @if (arrangement() === 'left-panel') {
+      @if (arrangement() === TileArrangement.LeftPanel) {
         <div class="flex min-h-40 min-w-0 md:flex-1">
           <ng-content select="[left]" />
         </div>
@@ -72,14 +75,15 @@ export type TileArrangement = 'alternate' | 'left-panel';
 })
 export class TiledLayoutComponent<T> {
   readonly slots = input.required<readonly T[]>();
-  readonly arrangement = input<TileArrangement>('alternate');
+  readonly arrangement = input<TileArrangement>(TileArrangement.Alternate);
+  protected readonly TileArrangement = TileArrangement;
   protected readonly tile = contentChild.required<TemplateRef<TileContext<T>>>('tile');
 
   private readonly placed = computed<PlacedSlot<T>[]>(() =>
     this.slots().map((value, index) => ({ value, index })),
   );
   private readonly isLeft = computed(() =>
-    this.arrangement() === 'left-panel'
+    this.arrangement() === TileArrangement.LeftPanel
       ? () => false
       : (index: number) => index % 2 === 0,
   );

@@ -4,7 +4,10 @@
  */
 import {GameVariant} from './link/awProtocol';
 
-export type AdvanceWarsGame = 'Advance Wars' | 'Advance Wars 2';
+export enum AdvanceWarsGame {
+  AdvanceWars = 'Advance Wars',
+  AdvanceWars2 = 'Advance Wars 2',
+}
 
 export interface AdvanceWarsRom {
   /** CRC-32 of the ROM, 8 lowercase hex digits; also the id it is kept under */
@@ -19,8 +22,8 @@ export interface AdvanceWarsRom {
 }
 
 const GAMES: Record<string, AdvanceWarsGame> = {
-  AWR: 'Advance Wars',
-  AW2: 'Advance Wars 2',
+  AWR: AdvanceWarsGame.AdvanceWars,
+  AW2: AdvanceWarsGame.AdvanceWars2,
 };
 
 const KNOWN_DUMPS: [crc32: string, code: string, revision: number, name: string][] = [
@@ -33,7 +36,7 @@ const KNOWN_DUMPS: [crc32: string, code: string, revision: number, name: string]
 
 const KNOWN = new Map<string, AdvanceWarsRom>(KNOWN_DUMPS.map(([crc32, code, revision, name]) => {
   const game = GAMES[code.slice(0, 3)];
-  return [crc32, { crc32, code, revision, name, game, variant: game === 'Advance Wars 2' ? GameVariant.Aw2 : GameVariant.Aw1 }];
+  return [crc32, { crc32, code, revision, name, game, variant: game === AdvanceWarsGame.AdvanceWars2 ? GameVariant.Aw2 : GameVariant.Aw1 }];
 }));
 
 /** A known dump by its CRC-32. */
@@ -50,5 +53,5 @@ export function advanceWarsGame(code: string): AdvanceWarsGame | undefined {
 export function advanceWarsVariant(code: string): GameVariant | undefined {
   const game = advanceWarsGame(code);
   if (!game) return undefined;
-  return game === 'Advance Wars 2' ? GameVariant.Aw2 : GameVariant.Aw1;
+  return game === AdvanceWarsGame.AdvanceWars2 ? GameVariant.Aw2 : GameVariant.Aw1;
 }

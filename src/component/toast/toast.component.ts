@@ -13,7 +13,8 @@ import {ToastService, ToastType} from '../../services/toast.service';
 export class ToastComponent {
   @Input() message = '';
   visible = false;
-  type: ToastType = 'warning';
+  type: ToastType = ToastType.Warning;
+  protected readonly ToastType = ToastType;
 
   constructor(private toastService: ToastService) {
     this.toastService.toast$.subscribe(toast => {
