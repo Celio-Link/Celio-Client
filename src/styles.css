@@ -382,6 +382,10 @@
 .animate-bob {
   animation: bob 0.5s steps(1) infinite alternate;
 }
+/* An inactive panel has nothing to continue: no bobbing arrow in it (celio-tile-frame marks itself aria-disabled) */
+celio-tile-frame[aria-disabled="true"] .animate-bob {
+  display: none;
+}
 
 .theme-toggle-icon {
   display: inline-grid;
@@ -442,4 +446,53 @@
 .drop-zone:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+/* The connected picture of the GBA and mGBA wizards: the PC above, the device below, linked by a cable
+   with the Disconnect button in the middle. The box takes the height the panel has left (it is a size
+   container, so the pictures never make it taller) and the pictures scale down to fit it: full size
+   with room to spare, smaller in a half-height panel of the Local page.
+   Fixed parts: 2rem padding, the 2.5rem button and two 1rem cables; the pictures share the rest,
+   in proportion to their full heights (PC 128px, device 126px or 129px). */
+.link-picture {
+  container-type: size;
+  flex: 1 1 0;
+  min-height: 10rem;
+}
+/* Phones stack the panels, so the page scrolls anyway: full size (128 + 126 + 2 × 32 + 40 + 32 = 390px) */
+@media (max-width: 767px) {
+  .link-picture {
+    min-height: 390px;
+  }
+}
+.link-picture > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding-block: 1rem;
+  --fit: calc(100cqh - 2rem - 2.5rem - 2rem);
+}
+.link-picture .link-pc {
+  height: min(128px, var(--fit) * 128 / 254);
+  width: auto;
+}
+.link-picture .link-device {
+  height: min(126px, var(--fit) * 126 / 254);
+  max-width: 100%;
+  object-fit: contain;
+}
+/* The mGBA logo moves up by 9px of its 129px for the cable to end on the tilted device */
+.link-picture .link-device-mgba {
+  --height: min(129px, var(--fit) * 129 / 257);
+  height: var(--height);
+  margin-top: calc(var(--height) * -9 / 129);
+}
+.link-picture .link-cable {
+  flex: 1 1 0;
+  min-height: 1rem;
+  max-height: 7rem;
+  width: 0.5rem;
+  background: black;
 }

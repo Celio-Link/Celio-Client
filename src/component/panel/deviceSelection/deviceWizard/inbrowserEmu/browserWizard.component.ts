@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, OnInit, output, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, OnInit, output, signal, untracked } from '@angular/core';
 import { DeviceWizard, WizardMessage } from '../deviceWizard.abstract';
 import { StatusEmitterAbstract } from '../../../../../shared/linkExchange/statusEmitter/statusEmitter.abstract';
 import { StatusEmitterEmulator } from '../../../../../shared/linkExchange/statusEmitter/statusEmitter.emulator';
 import { LinkDeviceUtils } from '../../../../../shared/linkDeviceUtils';
 import { EmulatorComponent } from '../../../../emulator/emulator.component';
 import { EmulatorService } from '../../../../../services/emulator.service';
+import { EmulatorPlayer } from '../../../../../services/emulatorPlayer';
 import { ToastService } from '../../../../../services/toast.service';
 
 // 'loading': the emulator itself, 'pick': choose a game, 'linking': enabling link mode, 'connected': ready
@@ -27,12 +28,14 @@ const EXTENSIONS: Record<DropTarget, RegExp> = { rom: /\.gba$/i, save: /\.sav$/i
   host: { class: 'flex flex-1 flex-col' },
 })
 export class BrowserWizardComponent implements DeviceWizard, OnInit {
+  /** Whose emulator plays: 0 for Player 1, the only one outside the Local page. */
+  readonly player = input(0);
   readonly message = output<WizardMessage>();
   readonly ready = output<StatusEmitterAbstract>();
   readonly cancel = output<void>();
   readonly disconnected = output<void>();
 
-  private readonly emulatorService = inject(EmulatorService);
+  private readonly emulators = inject(EmulatorService);
   private readonly toastService = inject(ToastService);
 
   protected readonly phase = signal<BrowserPhase>('loading');
@@ -40,7 +43,7 @@ export class BrowserWizardComponent implements DeviceWizard, OnInit {
   protected readonly rom = signal<File | null>(null);
   protected readonly save = signal<File | null>(null);
   protected readonly dragOver = signal<DropTarget | null>(null);
-  protected readonly starting = this.emulatorService.starting;
+  protected readonly starting = computed(() => this.emulatorService.starting());
   // The game played last, kept in this browser with its save: Start plays it while no other game is dropped
   protected readonly lastGame = computed(() => this.emulatorService.kept(SERIES)[0] ?? null);
   // The id of the dropped ROM's game, once it is read
@@ -65,6 +68,11 @@ export class BrowserWizardComponent implements DeviceWizard, OnInit {
     this.kept()?.unsaved ? 'This browser has progress you haven\'t downloaded.' : null);
   // The dropped save and the game whose kept save it replaced
   private replaced: { save: File; id: string } | null = null;
+
+  /** This player's emulator, which keeps this player's games and saves. */
+  private get emulatorService(): EmulatorPlayer {
+    return this.emulators.player(this.player());
+  }
 
   // The device of the running game, from the moment link mode is being enabled
   private device: StatusEmitterEmulator | undefined;

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output, signal } from '@angular/core';
 import { NgClass } from '@angular/common';
-import { DeviceKind } from '../../../next/models/device';
+import { DeviceKind } from '../../../models/device';
 import { StatusEmitterAbstract } from '../../../shared/linkExchange/statusEmitter/statusEmitter.abstract';
 import { GbaWizardComponent } from './deviceWizard/gba/gbaWizard.component';
 import { WizardMessage } from './deviceWizard/deviceWizard.abstract';
@@ -24,6 +24,9 @@ interface DeviceOption {
   host: { class: 'flex flex-1 flex-col' },
 })
 export class DeviceSelectionComponent {
+
+  /** Whose device this is: the browser emulator plays this player's emulator. 0 for Player 1. */
+  readonly player = input(0);
 
   readonly allowed = input<readonly DeviceKind[]>(['gba', 'mgba', 'browser', 'switch']);
   readonly selected = input<DeviceKind | null>(null);

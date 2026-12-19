@@ -15,6 +15,7 @@
   }
   @case ('browser') {
     <celio-browser-wizard
+      [player]="player()"
       (message)="message.set($event)"
       (ready)="deviceReady.emit($event)"
       (cancel)="back()"

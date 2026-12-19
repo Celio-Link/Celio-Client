@@ -36,7 +36,7 @@
 
 @if (phase() !== 'loading') {
   <!-- The game itself with its screen and buttons, played right here in the panel -->
-  <celio-emulator class="mt-2" [chooser]="false" />
+  <celio-emulator class="mt-2" [chooser]="false" [player]="player()" />
 
   @if (phase() === 'connected') {
     <div class="flex justify-center py-4">

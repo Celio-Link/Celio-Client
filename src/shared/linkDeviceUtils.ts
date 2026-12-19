@@ -1,7 +1,7 @@
 import {CancelCommand, CommandType, GetFirmwareInfoCommand, LinkStatus, FirmwareVersion, LinkMode, SetModeCommand} from './linkExchange/common';
 import {StatusEmitterAbstract} from './linkExchange/statusEmitter/statusEmitter.abstract';
 import {LinkDeviceService} from '../services/linkdevice.service';
-import {catchError, filter, firstValueFrom, map, of, take, timeout} from 'rxjs';
+import {catchError, filter, firstValueFrom, map, of, Subscription, take, timeout} from 'rxjs';
 
 /** The oldest firmware the client links with: older ones speak another link protocol. */
 export const MIN_FIRMWARE: FirmwareVersion = { major: 3, minor: 0, patch: 0 };
@@ -37,23 +37,28 @@ export class LinkDeviceUtils {
 
   private static createReadyPromise(statusEmitter: StatusEmitterAbstract, timeoutMs = 2500): Promise<void> {
     return new Promise<void>((resolve, reject) => {
-      const subscription = statusEmitter.status$().subscribe(status => {
+      let subscription: Subscription | undefined;
+      const timer = setTimeout(() => {
+        cleanup();
+        reject(new Error('Timed out waiting for device to get ready'));
+      }, timeoutMs);
+      const cleanup = () => {
+        clearTimeout(timer);
+        subscription?.unsubscribe();
+      };
+
+      // A device replays its earlier statuses right away when subscribed to, e.g. the DeviceReady of the last time
+      // link mode was enabled: only one from now on answers this SetMode
+      let past = true;
+      subscription = statusEmitter.status$().subscribe(status => {
+        if (past) return;
         console.log("Status: " + LinkStatus[status]);
         if (status === LinkStatus.DeviceReady) {
           cleanup();
           resolve();
         }
       });
-
-      const timer = setTimeout(() => {
-        cleanup();
-        reject(new Error('Timed out waiting for device to get ready'));
-      }, timeoutMs);
-
-      const cleanup = () => {
-        clearTimeout(timer);
-        subscription.unsubscribe();
-      };
+      past = false;
     });
   }
 

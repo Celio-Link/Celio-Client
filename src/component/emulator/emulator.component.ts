@@ -1,5 +1,6 @@
 import {Component, ElementRef, EventEmitter, HostListener, Input, OnDestroy, OnInit, Output, ViewChild, computed, effect, signal, untracked} from '@angular/core';
 import {EmulatorService} from '../../services/emulator.service';
+import {EmulatorPlayer} from '../../services/emulatorPlayer';
 import {EmulatorWindowService} from '../../services/emulatorWindow.service';
 import {ToastService} from '../../services/toast.service';
 import {GameSeries} from '../../emulator/emulatorGame';
@@ -12,10 +13,17 @@ import {GameSeries} from '../../emulator/emulatorGame';
   selector: 'celio-emulator',
   templateUrl: './emulator.component.html',
   styleUrl: './emulator.component.css',
-  host: { '[class.emu-host-popped]': 'popped()' },
+  host: {
+    '[class.emu-host-popped]': 'popped()',
+    // With several emulators on the page, the one clicked takes the keyboard and gamepads
+    '(pointerdown)': 'service.activate()',
+    '(focusin)': 'service.activate()',
+  },
 })
 export class EmulatorComponent implements OnInit, OnDestroy {
 
+  /** Whose emulator this is: 0 for Player 1, the only one outside the Local page. */
+  @Input() player = 0;
   /** The games the page links: the emulator links any ROM it plays as this series. */
   @Input() series: GameSeries = 'pokemon';
 
@@ -52,7 +60,12 @@ export class EmulatorComponent implements OnInit, OnDestroy {
   // Full screen in the page for a game from a picture-in-picture window, which can't go full screen
   private fullscreenFromWindow = false;
 
-  constructor(protected service: EmulatorService, protected emulatorWindow: EmulatorWindowService,
+  /** This player's emulator. */
+  protected get service(): EmulatorPlayer {
+    return this.emulators.player(this.player);
+  }
+
+  constructor(private emulators: EmulatorService, protected emulatorWindow: EmulatorWindowService,
               private toast: ToastService, private host: ElementRef<HTMLElement>) {
     effect(() => {
       const win = this.emulatorWindow.window();

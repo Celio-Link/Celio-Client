@@ -13,8 +13,10 @@ const GAMES = 'games';
 const ROMS = 'roms';
 
 export interface StoredGame {
-  /** CRC-32 of the ROM */
+  /** CRC-32 of the ROM; for players other than Player 1 followed by the player, e.g. "-p2" */
   id: string;
+  /** The player of the Local page who keeps it, 0 for Player 1; games kept before there were players don't have it */
+  player?: number;
   /** e.g. "Pokémon FireRed" */
   title: string;
   /** Name of the ROM dump, or of the ROM file when it isn't a known dump */
@@ -98,7 +100,7 @@ export class GameStore {
   }
 
   /** Keeps a game that was just started (its ROM is stored once). */
-  put(game: { id: string; title: string; name: string; series: GameSeries; rom: Uint8Array; save: Uint8Array | null; unsaved: boolean }): Promise<boolean> {
+  put(game: { id: string; player: number; title: string; name: string; series: GameSeries; rom: Uint8Array; save: Uint8Array | null; unsaved: boolean }): Promise<boolean> {
     return this.write(async () => {
       try {
         const now = Date.now();
@@ -108,7 +110,7 @@ export class GameStore {
             const old = (e.target as IDBRequest<StoredGame | undefined>).result;
             if (!old) tx.objectStore(ROMS).put(game.rom.slice().buffer, game.id);
             const stored: StoredGame = {
-              id: game.id, title: game.title, name: game.name, series: game.series, save: game.save, unsaved: game.unsaved,
+              id: game.id, player: game.player, title: game.title, name: game.name, series: game.series, save: game.save, unsaved: game.unsaved,
               addedAt: old?.addedAt ?? now, playedAt: now,
             };
             games.put(stored);

@@ -1,0 +1,159 @@
+import { DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { StatusEmitterAbstract } from '../../shared/linkExchange/statusEmitter/statusEmitter.abstract';
+import { CableLink } from '../../shared/trade/cableLink';
+import { CableTradePartner, TradePhase } from '../../shared/trade/cableTrade';
+import { PkmnFile } from '../../shared/trade/pkmnFile';
+import { ToastService } from '../../services/toast.service';
+
+// 'connect': no device yet, 'party': choosing the Pokémon, 'linked': the simulated partner is on the cable
+export type SimulatorStep = 'connect' | 'party' | 'linked';
+
+export const PARTY_SIZE = 6;
+const PKMN_FILE = /\.[pe]k3$/i;
+
+/**
+ * The Simulator page: trades with a simulated partner in the Cable Club. The device from the
+ * Device Connection panel plays the other Game Boy Advance, with a party from .pk3 / .ek3 files.
+ */
+@Injectable()
+export class SimulatorController {
+  private readonly toastService = inject(ToastService);
+
+  readonly step = signal<SimulatorStep>('connect');
+  readonly party = signal<PkmnFile[]>([]);
+  // The Pokémon the partner offers in the trade menu
+  readonly selected = signal(0);
+  readonly phase = signal<TradePhase | null>(null);
+  // The Game Boy's side, while it is in the trade menu or trading
+  readonly gameTrainer = signal<string | null>(null);
+  readonly gameParty = signal<PkmnFile[]>([]);
+  readonly gameOffer = signal<number | null>(null);
+
+  private statusEmitter: StatusEmitterAbstract | undefined;
+  private link: CableLink | undefined;
+  // The game's trainer name from its last link-up, shown with its party
+  private trainerName: string | null = null;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      const statusEmitter = this.statusEmitter;
+      this.stopLink().finally(() => statusEmitter?.destroy());
+    });
+  }
+
+  selectDevice(statusEmitter: StatusEmitterAbstract): void {
+    this.statusEmitter = statusEmitter;
+    this.step.set('party');
+  }
+
+  async disconnectDevice(): Promise<void> {
+    const statusEmitter = this.statusEmitter;
+    this.statusEmitter = undefined;
+    this.step.set('connect');
+    await this.stopLink();
+    await statusEmitter?.disconnect();
+    statusEmitter?.destroy();
+  }
+
+  /** Adds the Pokémon of these files in order, as many as the party has room for. */
+  async addFiles(files: File[]): Promise<void> {
+    for (const file of files) {
+      if (this.party().length >= PARTY_SIZE) {
+        this.toastService.show('The party is full.', 'warning', 3000);
+        return;
+      }
+      if (!PKMN_FILE.test(file.name)) {
+        this.toastService.show(`${file.name} isn't a Pokémon. Drop .pk3 or .ek3 files.`, 'error', 4000);
+        continue;
+      }
+      try {
+        const pkmnFile = await PkmnFile.fromFile(file);
+        this.party.update((party) => [...party, pkmnFile]);
+      } catch (error) {
+        this.toastService.show((error as Error).message, 'error', 4000);
+      }
+    }
+  }
+
+  select(index: number): void {
+    this.selected.set(index);
+  }
+
+  remove(index: number): void {
+    // The partner's party mustn't change under a running link
+    if (this.step() === 'linked') return;
+    this.party.update((party) => party.filter((_, i) => i !== index));
+    if (this.selected() >= index && this.selected() > 0) this.selected.update((selected) => selected - 1);
+  }
+
+  /** Downloads a Pokémon as a .pk3, e.g. one received in a trade. */
+  download(index: number): void {
+    const pkmnFile = this.party()[index];
+    if (!pkmnFile) return;
+    const url = URL.createObjectURL(new Blob([pkmnFile.decryptedBuffer.slice()], { type: 'application/octet-stream' }));
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = pkmnFile.name.replace(/\.[ep]k3$/i, '') + '.pk3';
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url));
+  }
+
+  /** Puts the simulated partner on the cable, ready for the Cable Club. */
+  startLink(): void {
+    const statusEmitter = this.statusEmitter;
+    if (this.link || !statusEmitter || !this.party().length) return;
+
+    const partner = new CableTradePartner({
+      party: () => ({ mons: this.party().map((pkmnFile) => pkmnFile.encryptedBuffer), selected: this.selected() }),
+      events: {
+        phase: (phase) => {
+          this.phase.set(phase);
+          // Back in the room, or gone: the trade is over
+          if (phase !== 'menu' && phase !== 'trading') this.unloadGame();
+        },
+        traded: (slot, received) => this.traded(slot, received),
+        gameTrainer: (name) => (this.trainerName = name || null),
+        gameParty: (mons) => {
+          this.gameTrainer.set(this.trainerName);
+          this.gameParty.set(mons.map((mon) => PkmnFile.fromTraded(mon)));
+        },
+        gameOffer: (slot) => this.gameOffer.set(slot),
+        otherRoom: () =>
+          this.toastService.show('Only the Trade Center is available here. Choose it at the Pokémon Center clerk.', 'warning', 6000),
+      },
+    });
+    // The device stays the controller's: it outlives the link
+    const link = (this.link = new CableLink(statusEmitter, partner, false));
+    this.step.set('linked');
+    link.start().catch((error) => {
+      if (this.link !== link) return;
+      this.link = undefined;
+      this.phase.set(null);
+      if (this.statusEmitter) this.step.set('party');
+      this.toastService.show(String(error?.message ?? error), 'error', 4000);
+      console.error(error);
+    });
+  }
+
+  private async stopLink(): Promise<void> {
+    const link = this.link;
+    this.link = undefined;
+    this.phase.set(null);
+    this.trainerName = null;
+    this.unloadGame();
+    await link?.stop();
+  }
+
+  // Empties the Game Boy's side of the trade screen
+  private unloadGame(): void {
+    this.gameTrainer.set(null);
+    this.gameParty.set([]);
+    this.gameOffer.set(null);
+  }
+
+  private traded(slot: number, received: Uint8Array): void {
+    const pkmnFile = PkmnFile.fromTraded(received);
+    this.party.update((party) => party.map((old, i) => (i === slot ? pkmnFile : old)));
+    this.toastService.show(`Received ${pkmnFile.pokemonName}`, 'info', 4000);
+  }
+}

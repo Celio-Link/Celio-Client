@@ -9,16 +9,18 @@
   }
   @case ('connected') {
     <!-- Same picture as the GBA wizard: PC and mGBA linked by a cable, with the Disconnect button
-         in the middle of it. The cable grows with the panel, between 2rem and 7rem per half. -->
-    <div class="flex flex-1 flex-col items-center justify-center py-4">
-      <img src="assets/PC.png" alt="PC" class="image-pixelated h-32 w-auto" />
-      <div class="min-h-8 max-h-28 w-2 flex-1 bg-black"></div>
-      <button type="button" class="btn btn-dash btn-error text-2xl" (click)="disconnect()">Disconnect</button>
-      <div class="min-h-8 max-h-28 w-2 flex-1 bg-black"></div>
-      <!-- The mGBA logo is a smooth illustration, not pixel art: drawn at 3/4 of its 240×172px size.
-           It is cropped to the device, but the device is tilted: under the middle its top edge is
-           12px (9px drawn) down, so the logo moves up by that much for the cable to end on it. -->
-      <img src="assets/mgba.png" alt="mGBA" class="-mt-[9px] h-[129px] max-w-full object-contain" />
+         in the middle of it. It scales down to fit the panel: see .link-picture in styles.css -->
+    <div class="link-picture">
+      <div>
+        <img src="assets/PC.png" alt="PC" class="link-pc image-pixelated" />
+        <div class="link-cable"></div>
+        <button type="button" class="btn btn-dash btn-error shrink-0 text-2xl" (click)="disconnect()">Disconnect</button>
+        <div class="link-cable"></div>
+        <!-- The mGBA logo is a smooth illustration, not pixel art: drawn at most at 3/4 of its 240×172px size.
+             It is cropped to the device, but the device is tilted: under the middle its top edge is
+             12px (9px at 3/4) down, so the logo moves up by that much for the cable to end on it. -->
+        <img src="assets/mgba.png" alt="mGBA" class="link-device link-device-mgba" />
+      </div>
     </div>
   }
 }
