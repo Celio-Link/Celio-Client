@@ -1,10 +1,10 @@
 import {computed, NgZone, signal, Signal, WritableSignal} from '@angular/core';
-import {GbaEmulator} from '../emulator/gbaEmulator';
-import {EmulatorInput} from '../emulator/emulatorInput';
-import {GameStore, StoredGame} from '../emulator/gameStore';
-import {describeGame, EmulatorGame, GameSeries, identifyGame, knownSeries} from '../emulator/emulatorGame';
-import {crc32} from '../emulator/pokemonRom';
-import {LinkAdapter} from '../emulator/link/linkAdapter';
+import {GbaEmulator} from '../../emulator/gbaEmulator';
+import {EmulatorInput} from '../../emulator/emulatorInput';
+import {GameStore, StoredGame} from '../../emulator/gameStore';
+import {describeGame, EmulatorGame, GameSeries, identifyGame, knownSeries} from '../../emulator/emulatorGame';
+import {crc32} from '../../emulator/pokemonRom';
+import {LinkAdapter} from '../../emulator/link/linkAdapter';
 
 const EMULATOR_URL = 'emulator/';
 

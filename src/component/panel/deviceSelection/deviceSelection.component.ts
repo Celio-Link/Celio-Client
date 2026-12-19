@@ -25,7 +25,7 @@ interface DeviceOption {
 })
 export class DeviceSelectionComponent {
 
-  /** Whose device this is: the browser emulator plays this player's emulator. 0 for Player 1. */
+  /** Whose device this is: this player's GB-Link or emulator. 0 for Player 1. */
   readonly player = input(0);
 
   readonly allowed = input<readonly DeviceKind[]>(['gba', 'mgba', 'browser', 'switch']);

@@ -1,6 +1,7 @@
 @switch (activeDevice()) {
   @case ('gba') {
     <celio-gba-wizard
+      [player]="player()"
       (message)="message.set($event)"
       (ready)="deviceReady.emit($event)"
       (cancel)="back()"

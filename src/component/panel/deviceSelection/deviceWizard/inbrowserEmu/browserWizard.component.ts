@@ -5,7 +5,7 @@ import { StatusEmitterEmulator } from '../../../../../shared/linkExchange/status
 import { LinkDeviceUtils } from '../../../../../shared/linkDeviceUtils';
 import { EmulatorComponent } from '../../../../emulator/emulator.component';
 import { EmulatorService } from '../../../../../services/emulator.service';
-import { EmulatorPlayer } from '../../../../../services/emulatorPlayer';
+import { EmulatorPlayer } from '../../../../../services/emulator/emulatorPlayer';
 import { ToastService } from '../../../../../services/toast.service';
 
 // 'loading': the emulator itself, 'pick': choose a game, 'linking': enabling link mode, 'connected': ready

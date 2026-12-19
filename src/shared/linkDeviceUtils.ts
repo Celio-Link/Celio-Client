@@ -1,6 +1,6 @@
 import {CancelCommand, CommandType, GetFirmwareInfoCommand, LinkStatus, FirmwareVersion, LinkMode, SetModeCommand} from './linkExchange/common';
 import {StatusEmitterAbstract} from './linkExchange/statusEmitter/statusEmitter.abstract';
-import {LinkDeviceService} from '../services/linkdevice.service';
+import {LinkDeviceConnection} from '../services/linkDevice/linkDeviceConnection';
 import {catchError, filter, firstValueFrom, map, of, Subscription, take, timeout} from 'rxjs';
 
 /** The oldest firmware the client links with: older ones speak another link protocol. */
@@ -75,7 +75,7 @@ export class LinkDeviceUtils {
   // Query the firmware version (GetFirmwareInfo, 0x0F). The reply arrives on
   // the data channel, so subscribe before sending. Resolves undefined on
   // timeout — firmware too old to answer, or no device.
-  static async getFirmwareVersion(linkDevice: LinkDeviceService, timeoutMs: number = 1500): Promise<FirmwareVersion | undefined> {
+  static async getFirmwareVersion(linkDevice: LinkDeviceConnection, timeoutMs: number = 1500): Promise<FirmwareVersion | undefined> {
     const responsePromise = firstValueFrom(
       linkDevice.dataRawEvents$.pipe(
         filter(bytes =>

@@ -1,9 +1,9 @@
 import {Injectable, NgZone, signal} from '@angular/core';
 import {GameStore, StoredGame} from '../emulator/gameStore';
 import {LinkAdapter} from '../emulator/link/linkAdapter';
-import {EmulatorPlayer, EmulatorShared} from './emulatorPlayer';
+import {EmulatorPlayer, EmulatorShared} from './emulator/emulatorPlayer';
 
-export type {OpenResult} from './emulatorPlayer';
+export type {OpenResult} from './emulator/emulatorPlayer';
 
 const MUTED_KEY = 'celio-emulator-muted';
 const FRAME_KEY = 'celio-emulator-frame';

@@ -1,13 +1,13 @@
 import {StatusEmitterAbstract} from './statusEmitter.abstract';
 import {Subscription} from 'rxjs';
 import {Command, DataArray, LinkStatus} from '../common';
-import {LinkDeviceService} from '../../../services/linkdevice.service';
+import {LinkDeviceConnection} from '../../../services/linkDevice/linkDeviceConnection';
 
 export class StatusEmitterLinkDevice extends StatusEmitterAbstract {
 
   private subscriptions = new Subscription();
 
-  constructor(private linkDeviceService: LinkDeviceService) {
+  constructor(private linkDeviceService: LinkDeviceConnection) {
     super();
     this.subscriptions.add(
       this.linkDeviceService

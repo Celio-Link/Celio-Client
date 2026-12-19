@@ -1,6 +1,6 @@
 import {Component, ElementRef, EventEmitter, HostListener, Input, OnDestroy, OnInit, Output, ViewChild, computed, effect, signal, untracked} from '@angular/core';
 import {EmulatorService} from '../../services/emulator.service';
-import {EmulatorPlayer} from '../../services/emulatorPlayer';
+import {EmulatorPlayer} from '../../services/emulator/emulatorPlayer';
 import {EmulatorWindowService} from '../../services/emulatorWindow.service';
 import {ToastService} from '../../services/toast.service';
 import {GameSeries} from '../../emulator/emulatorGame';
