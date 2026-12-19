@@ -9,7 +9,6 @@ import {ToastService, ToastType} from '../../../../../services/toast.service';
 
 const SCRIPT_RELEASES_URL = 'https://github.com/Exormeter/mGBA_celio_edition/releases/';
 
-// 'setup': load the script into mGBA, 'waiting': for the script's local server, 'connected': linked to it
 enum MgbaPhase {
   Setup,
   Waiting,
