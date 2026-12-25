@@ -1,15 +1,7 @@
 import type {CablePartner} from './cableLink';
 import {decodeText} from './pkmnFile';
 
-// Player 0 of a Cable Club trade: the other Game Boy Advance in the Trade Center, the trade
-// menu and the trade, as pokeemerald and pokefirered play them.
-//
-// The game opens a new link for each step of a visit: the Trade Center (link type 0x1133), the
-// trade menu (0x1122), the trade (0x1144) and the room again after a cancelled menu (0x1111).
-// Player 0 starts each link's LinkPlayer exchange with 0x2222. The game's LinkPlayer names the
-// step, and this side answers with the same link type: a link-up only succeeds when all match.
-// It answers as a game of the game's own region too: Emerald and FireRed/LeafGreen trade with
-// each other only once both players are far enough in the story (GetGameProgressForLinkTrade).
+//Ported from https://github.com/Celio-Link/Celio-Firmware/blob/v2.2.8/src/module/emu.cpp
 
 export enum TradePhase {
   Linkup = 'linkup',
@@ -30,6 +22,7 @@ export interface CableTradeEvents {
   gameTrainer?(name: string): void;          // the game's trainer name, from its LinkPlayer
   gameParty?(mons: Uint8Array[]): void;      // the game's party in the trade menu, encrypted 100-byte structures
   gameOffer?(slot: number | null): void;     // the Pokémon the game offers, null when it takes it back
+  close?():void;
 }
 
 export interface CableTradeOptions {
@@ -124,8 +117,11 @@ export class CableTradePartner implements CablePartner {
     };
   }
 
-  linkClosed() {
+  linkClosed(reconnecting: boolean) {
     this.session = null;
+    if (!reconnecting) {
+      this.options.events.close?.();
+    }
   }
 
   nextCommand(): number[] | null {
@@ -292,7 +288,10 @@ export class CableTradePartner implements CablePartner {
     if (key === KEY.READY || key === KEY.EXIT_ROOM) {
       s.walk = null;
       s.queue.push(command(LINKCMD.SEND_HELD_KEYS, key));
-      if (key === KEY.EXIT_ROOM) this.setPhase(null);
+      if (key === KEY.EXIT_ROOM) {
+        this.setPhase(null);
+      }
+
       return;
     }
     if (s.inRoom) return;

@@ -22,6 +22,9 @@ export class ToastService {
   toast$ = this.toastSubject.asObservable();
 
   show(text: string, type: ToastMessage['type'] = ToastType.Warning, duration = 3000) {
+    if (type === ToastType.Error) {
+      console.error(text);
+    }
     this.toastSubject.next({ text, type, duration });
   }
 }

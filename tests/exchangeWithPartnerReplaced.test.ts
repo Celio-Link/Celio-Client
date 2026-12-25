@@ -5,7 +5,7 @@ import { LinkExchangeSession } from '../src/shared/linkExchange/linkExchangeSess
 import { LinkDeviceServiceMock, DataArray } from "./mocks/service/linkdevice.service.mock";
 import { CelioDeviceMock } from './mocks/celioDeviceMock';
 import {CommandEmitterSocketIO} from '../src/shared/linkExchange/commandEmitter/commandEmitter.socketIO';
-import {StatusEmitterLinkDevice} from '../src/shared/linkExchange/statusEmitter/statusEmitter.linkDevice';
+import {StatusEmitter} from '../src/shared/linkExchange/statusEmitter/statusEmitter';
 import {filter, firstValueFrom} from 'rxjs';
 
 // A partner leaves before the link started and a different player takes the free spot.
@@ -28,7 +28,7 @@ test("Exchange Data after partner was replaced", {timeout: 10000}, () => new Pro
   const websocketServiceA = new SocketIOService();
   const playerSessionServiceA = new PlayerSessionService(websocketServiceA);
   const linkDeviceServiceMockA = new LinkDeviceServiceMock(celioDeviceA, celioDeviceC);
-  const linkDeviceExchangeServiceA = new LinkExchangeSession(new CommandEmitterSocketIO(websocketServiceA), new StatusEmitterLinkDevice(linkDeviceServiceMockA as any));
+  const linkDeviceExchangeServiceA = new LinkExchangeSession(new CommandEmitterSocketIO(websocketServiceA), new StatusEmitter(linkDeviceServiceMockA as any));
   await websocketServiceA.connect();
   let sessionInfo = await playerSessionServiceA.createSession(2)
   expect(sessionInfo.full).toEqual(false);
@@ -46,7 +46,7 @@ test("Exchange Data after partner was replaced", {timeout: 10000}, () => new Pro
   const websocketServiceC = new SocketIOService();
   const playerSessionServiceC = new PlayerSessionService(websocketServiceC);
   const linkDeviceServiceMockC = new LinkDeviceServiceMock(celioDeviceC, celioDeviceA);
-  const linkDeviceExchangeServiceC = new LinkExchangeSession(new CommandEmitterSocketIO(websocketServiceC), new StatusEmitterLinkDevice(linkDeviceServiceMockC as any));
+  const linkDeviceExchangeServiceC = new LinkExchangeSession(new CommandEmitterSocketIO(websocketServiceC), new StatusEmitter(linkDeviceServiceMockC as any));
   await websocketServiceC.connect();
   expect((await playerSessionServiceC.enterSession(sessionInfo.id)).full).toEqual(true);
 

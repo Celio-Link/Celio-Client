@@ -1,9 +1,10 @@
-import { DestroyRef, inject, Injectable, signal } from '@angular/core';
-import { StatusEmitterAbstract } from '../../shared/linkExchange/statusEmitter/statusEmitter.abstract';
+import {DestroyRef, inject, Injectable, OnDestroy, signal} from '@angular/core';
+import { Subject } from 'rxjs';
 import { CableLink } from '../../shared/trade/cableLink';
 import { CableTradePartner, TradePhase } from '../../shared/trade/cableTrade';
 import { PkmnFile } from '../../shared/trade/pkmnFile';
 import {ToastService, ToastType} from '../../services/toast.service';
+import {StatusEmitter} from '../../shared/linkExchange/statusEmitter/statusEmitter';
 
 // 'connect': no device yet, 'party': choosing the Pokémon, 'linked': the simulated partner is on the cable
 export enum SimulatorStep {
@@ -15,12 +16,9 @@ export enum SimulatorStep {
 export const PARTY_SIZE = 6;
 const PKMN_FILE = /\.[pe]k3$/i;
 
-/**
- * The Simulator page: trades with a simulated partner in the Cable Club. The device from the
- * Device Connection panel plays the other Game Boy Advance, with a party from .pk3 / .ek3 files.
- */
+
 @Injectable()
-export class SimulatorController {
+export class SimulatorController implements OnDestroy{
   private readonly toastService = inject(ToastService);
 
   readonly step = signal<SimulatorStep>(SimulatorStep.Connect);
@@ -33,7 +31,11 @@ export class SimulatorController {
   readonly gameParty = signal<PkmnFile[]>([]);
   readonly gameOffer = signal<number | null>(null);
 
-  private statusEmitter: StatusEmitterAbstract | undefined;
+  private readonly renewSessionSubject = new Subject<void>();
+  /** The partner closed the link session: the device needs a new one. The page renews it on the device selection. */
+  readonly renewSession$ = this.renewSessionSubject.asObservable();
+
+  private statusEmitter: StatusEmitter | undefined;
   private link: CableLink | undefined;
   // The game's trainer name from its last link-up, shown with its party
   private trainerName: string | null = null;
@@ -45,7 +47,12 @@ export class SimulatorController {
     });
   }
 
-  selectDevice(statusEmitter: StatusEmitterAbstract): void {
+  ngOnDestroy(): void {
+    this.statusEmitter?.destroy();
+  }
+
+  selectDevice(statusEmitter: StatusEmitter): void {
+    this.statusEmitter?.destroy();
     this.statusEmitter = statusEmitter;
     this.step.set(SimulatorStep.Party);
   }
@@ -55,7 +62,6 @@ export class SimulatorController {
     this.statusEmitter = undefined;
     this.step.set(SimulatorStep.Connect);
     await this.stopLink();
-    await statusEmitter?.disconnect();
     statusEmitter?.destroy();
   }
 
@@ -105,7 +111,10 @@ export class SimulatorController {
   /** Puts the simulated partner on the cable, ready for the Cable Club. */
   startLink(): void {
     const statusEmitter = this.statusEmitter;
-    if (this.link || !statusEmitter || !this.party().length) return;
+    if (!statusEmitter || !this.party().length) {
+      console.error("No statusEmitter or invalid party length")
+      return;
+    }
 
     const partner = new CableTradePartner({
       party: () => ({ mons: this.party().map((pkmnFile) => pkmnFile.encryptedBuffer), selected: this.selected() }),
@@ -124,11 +133,17 @@ export class SimulatorController {
         gameOffer: (slot) => this.gameOffer.set(slot),
         otherRoom: () =>
           this.toastService.show('Only the Trade Center is available here. Choose it at the Pokémon Center clerk.', ToastType.Warning, 6000),
+        close: () =>
+        {
+          console.log("Closed.")
+          this.renewSessionSubject.next()
+        },
       },
     });
-    // The device stays the controller's: it outlives the link
-    const link = (this.link = new CableLink(statusEmitter, partner, false));
+
+    const link = (this.link = new CableLink(statusEmitter, partner, true));
     this.step.set(SimulatorStep.Linked);
+
     link.start().catch((error) => {
       if (this.link !== link) return;
       this.link = undefined;

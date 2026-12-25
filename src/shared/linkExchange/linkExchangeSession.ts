@@ -2,8 +2,8 @@ import {Subscription} from 'rxjs';
 import {CommandEmitterAbstract} from './commandEmitter/commandEmitter.abstract';
 import {v4 as uuidv4} from 'uuid';
 import {CommandPacket, CommandType, DataArray, DataPacket, LinkStatus, StatusPacket} from './common';
-import {StatusEmitterAbstract} from './statusEmitter/statusEmitter.abstract';
 import {LinkDeviceUtils} from '../linkDeviceUtils';
+import {StatusEmitter} from './statusEmitter/statusEmitter';
 
 
 export class LinkExchangeSession {
@@ -18,7 +18,7 @@ export class LinkExchangeSession {
   private expectedPacketSequence = 0;
   protected transmittedPacketCounter = 0;
 
-  constructor(protected commandEmitter: CommandEmitterAbstract, protected statusEmitter: StatusEmitterAbstract) {
+  constructor(protected commandEmitter: CommandEmitterAbstract, protected statusEmitter: StatusEmitter) {
     this.subscriptions.add(statusEmitter.status$().subscribe(status => {
       this.handleDeviceStatusToSocket(status);
     }))

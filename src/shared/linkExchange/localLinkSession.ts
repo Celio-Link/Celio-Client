@@ -1,6 +1,6 @@
 import {Observable, Subject, Subscription} from 'rxjs';
 import {ConnectLinkCommand, LinkStatus, PlayerSettingsCommand, StartHandshakeCommand} from './common';
-import {StatusEmitterAbstract} from './statusEmitter/statusEmitter.abstract';
+import {StatusEmitter} from './statusEmitter/statusEmitter';
 
 /**
  * A link between devices on this page, without a server: what the Celio server does for a session, here for the GBA
@@ -20,7 +20,7 @@ export class LocalLinkSession {
    * ownsDevices: destroy() destroys the devices too. Pass false where the devices stay connected after the link,
    * e.g. on the Local page, where they belong to the players' panels.
    */
-  constructor(private readonly devices: StatusEmitterAbstract[], private readonly ownsDevices = true) {
+  constructor(private readonly devices: StatusEmitter[], private readonly ownsDevices = true) {
     this.statuses = devices.map(() => null);
     devices.forEach((device, seat) => {
       // A device replays every status it ever had to a new listener, right away: those are from before this link
@@ -39,7 +39,7 @@ export class LocalLinkSession {
     if (this.ownsDevices) this.devices.forEach(device => device.destroy());
   }
 
-  private others(seat: number): StatusEmitterAbstract[] {
+  private others(seat: number): StatusEmitter[] {
     return this.devices.filter((_, i) => i !== seat);
   }
 

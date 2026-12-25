@@ -10,7 +10,7 @@ import {
   StartHandshakeCommand
 } from '../linkExchange/common';
 import {LinkDeviceUtils} from '../linkDeviceUtils';
-import {StatusEmitterAbstract} from '../linkExchange/statusEmitter/statusEmitter.abstract';
+import {StatusEmitter} from '../linkExchange/statusEmitter/statusEmitter';
 
 // Data frames carry three commands both ways, each a player index byte followed by 8 words
 // (little-endian). The device plays one queued command per cable packet, zeros when none is
@@ -19,7 +19,7 @@ import {StatusEmitterAbstract} from '../linkExchange/statusEmitter/statusEmitter
 
 export interface CablePartner {
   linkOpened(): void;
-  linkClosed(): void;
+  linkClosed(reconnecting: boolean): void;
   gameCommand(words: number[]): void;
   nextCommand(): number[] | null;
 }
@@ -49,7 +49,7 @@ export class CableLink {
    * device: a GB-Link or the emulator in the page; the link destroys it when it stops, unless
    * ownsDevice is false and the device is kept for the next link.
    */
-  constructor(private readonly device: StatusEmitterAbstract, private readonly partner: CablePartner,
+  constructor(private readonly device: StatusEmitter, private readonly partner: CablePartner,
               private readonly ownsDevice = true) {}
 
   async start() {
@@ -57,35 +57,20 @@ export class CableLink {
     this.subscriptions.add(this.device.status$().subscribe(status => this.onStatus(status)));
     this.subscriptions.add(this.device.data$().subscribe(data => this.onData(data)));
     this.pumpTimer = setInterval(() => this.pump(), 8);
-    try {
-      await this.enterMode();
-    } catch (error) {
-      await this.stop();
-      throw error;
-    }
   }
 
   async stop() {
     if (!this.running) return;
     this.running = false;
+    this.connected = false;
     clearInterval(this.pumpTimer);
     this.timeouts.forEach(clearTimeout);
     this.timeouts.clear();
     this.subscriptions.unsubscribe();
-    this.disconnected();
     try {
       await this.device.receiveCommand(new CancelCommand());
     } finally {
       if (this.ownsDevice) this.device.destroy();
-    }
-  }
-
-  private async enterMode() {
-    this.entering = true;
-    try {
-      await LinkDeviceUtils.tryEnableLinkMode(this.device, LinkMode.onlineLink);
-    } finally {
-      this.entering = false;
     }
   }
 
@@ -96,7 +81,7 @@ export class CableLink {
         break;
       case LinkStatus.HandshakeReceived:
         // The game opened its link: only now may the handshake commands go out.
-        this.disconnected();
+        this.disconnect(true);
         this.partner.linkOpened();
         this.device.receiveCommand(new StartHandshakeCommand());
         this.later(CONNECT_DELAY_MS, () => this.device.receiveCommand(new ConnectLinkCommand()));
@@ -107,21 +92,17 @@ export class CableLink {
         this.connected = true;
         break;
       case LinkStatus.LinkReconnecting:
-        this.disconnected();
+        this.disconnect(true);
         break;
       case LinkStatus.LinkClosed:
-        // The game left the room, which ends the mode: enter it again for the next visit.
-        this.disconnected();
-        if (!this.entering) {
-          this.later(REOPEN_MS, () => this.enterMode().catch(error => console.warn('Could not reopen the link mode', error)));
-        }
+        this.disconnect(false);
         break;
     }
   }
 
-  private disconnected() {
+  private disconnect(reconnecting: boolean) {
     this.connected = false;
-    this.partner.linkClosed();
+    this.partner.linkClosed(reconnecting);
   }
 
   private later(ms: number, work: () => void) {

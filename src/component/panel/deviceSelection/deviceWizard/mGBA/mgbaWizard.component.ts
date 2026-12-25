@@ -1,11 +1,21 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, output, signal } from '@angular/core';
-import { take } from 'rxjs';
-import { DeviceWizard, WizardMessage } from '../deviceWizard.abstract';
-import { StatusEmitterAbstract } from '../../../../../shared/linkExchange/statusEmitter/statusEmitter.abstract';
-import { StatusEmitterWebsocket } from '../../../../../shared/linkExchange/statusEmitter/statusEmitter.websocket';
-import { LinkDeviceUtils } from '../../../../../shared/linkDeviceUtils';
-import { EmulatorSelectionService } from '../../../../../services/emulatorSelection.service';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  inject,
+  input,
+  OnDestroy,
+  OnInit,
+  output,
+  signal
+} from '@angular/core';
+import { AbstractDeviceWizard, WizardMessage } from '../deviceWizard.abstract';
 import {ToastService, ToastType} from '../../../../../services/toast.service';
+import {LinkDeviceConnection} from '../../../../../services/linkDevice/linkDeviceConnection';
+import {ConnectResult, DeviceType, LinkDeviceService} from '../../../../../services/linkdevice.service';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+import {StatusEmitter} from '../../../../../shared/linkExchange/statusEmitter/statusEmitter';
+import {LinkDeviceUtils} from '../../../../../shared/linkDeviceUtils';
 
 const SCRIPT_RELEASES_URL = 'https://github.com/Exormeter/mGBA_celio_edition/releases/';
 
@@ -15,6 +25,7 @@ enum MgbaPhase {
   Connected,
 }
 
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 /**
  * Connects the desktop mGBA as the linked device. Our script runs a local WebSocket server
  * inside mGBA, and the StatusEmitterWebsocket talks to it like to a Celio device.
@@ -25,84 +36,99 @@ enum MgbaPhase {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-1 flex-col' },
 })
-export class MgbaWizardComponent implements DeviceWizard, OnInit {
+export class MgbaWizardComponent implements AbstractDeviceWizard, OnInit, OnDestroy {
+
+  private destroyRef = inject(DestroyRef);
+  readonly player = input(0);
   readonly message = output<WizardMessage>();
-  readonly ready = output<StatusEmitterAbstract>();
+  readonly deviceReady = output<StatusEmitter>();
   readonly cancel = output<void>();
   readonly disconnected = output<void>();
 
-  private readonly emulatorSelection = inject(EmulatorSelectionService);
+  private linkDeviceService = inject(LinkDeviceService);
   private readonly toastService = inject(ToastService);
 
   protected readonly phase = signal<MgbaPhase>(MgbaPhase.Setup);
   protected readonly MgbaPhase = MgbaPhase;
   protected readonly scriptReleasesUrl = SCRIPT_RELEASES_URL;
 
-  private websocket: StatusEmitterWebsocket | undefined;
-  // Set once the wizard closes the connection itself, so that doesn't count as mGBA going away
-  private closing = false;
-
-  constructor() {
-    inject(DestroyRef).onDestroy(() => this.closeWebsocket());
+  private get connection(): LinkDeviceConnection | undefined {
+    return this.linkDeviceService.getConnection(this.player());
   }
 
+  private closing = false;
+
   ngOnInit(): void {
-    // The script was loaded before in this visit: wait for its server right away
-    if (this.emulatorSelection.isSetupComplete()) {
-      this.waitForServer();
-    } else {
-      this.message.emit({ text: 'Load via Tools → Scripting... → File → Load script...' });
+    const connection = this.connection;
+    if (connection) {
+      this.onConnected(connection);
+      this.message.emit({ text: 'Connected!' });
+      this.phase.set(MgbaPhase.Connected)
+    }
+    else {
+      this.message.emit({ text: 'Load via Tools → Scripting... → File → Load script...', arrow: true });
     }
   }
 
-  protected waitForServer(): void {
+  ngOnDestroy() {
+    this.closing = true;
+  }
+
+  private onConnected(connection: LinkDeviceConnection): void {
+    connection.disconnectEvents$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.disconnected.emit());
+    this.renewSession();
+  }
+
+  private async tryConnecting(): Promise<boolean> {
+    while (!this.closing) {
+      try {
+        const result = await this.linkDeviceService.connect(this.player(), DeviceType.Mgba);
+        if (result === ConnectResult.InUse){
+          this.toastService.show("Connection is in use", ToastType.Error, 4000)
+          return false;
+        }
+        else return true;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (message !== "Connection failed") {
+          return false;
+        }
+        console.log("Waiting for server...")
+        await sleep(1000);
+      }
+    }
+    return false;
+  }
+
+  protected async waitForServer(): Promise<void> {
     this.phase.set(MgbaPhase.Waiting);
     this.message.emit({ text: 'Waiting for mGBA to start the server', waiting: true });
 
-    this.closeWebsocket();
-    this.closing = false;
-    const websocket = (this.websocket = new StatusEmitterWebsocket());
-
-    // mGBA or its script was closed
-    websocket.close$()
-      .pipe(take(1))
-      .subscribe(() => {
-        if (!this.closing) this.disconnected.emit();
-      });
-
-    // open() keeps retrying until the script's server is up
-    websocket.open()
-      .then(() => websocket.checkVersion())
-      .then((passedCheck) => {
-        if (this.closing) return;
-        if (!passedCheck) {
-          this.emulatorSelection.setSetupComplete(false);
-          this.closeWebsocket();
-          this.phase.set(MgbaPhase.Setup);
-          this.message.emit({ text: 'Please load the newest script version.' });
-          this.toastService.show('Please download the newest script version.', ToastType.Error, 3000);
-          return;
-        }
-        this.emulatorSelection.setSetupComplete(true);
-        this.phase.set(MgbaPhase.Connected);
-        this.message.emit({ text: 'Connected!' });
-        return LinkDeviceUtils.tryEnableLinkMode(websocket).then(() => {
-          if (!this.closing) this.ready.emit(websocket);
-        });
-      })
-      .catch((error) => {
-        this.toastService.show(String(error), ToastType.Error, 4000);
-        console.error(error);
-      });
+    if (await this.tryConnecting()) {
+      this.onConnected(this.connection!)
+    }
   }
 
   protected disconnect(): void {
-    this.disconnected.emit();
+    this.connection?.disconnect();
   }
 
-  private closeWebsocket(): void {
-    this.closing = true;
-    this.websocket?.destroy();
-    this.websocket = undefined;
+  renewSession(): void {
+    let statusEmitter = new StatusEmitter(this.connection!);
+    LinkDeviceUtils.tryEnableLinkMode(statusEmitter)
+      .then(() => {
+        this.deviceReady.emit(statusEmitter);
+        this.message.emit({ text: 'Connected!' });
+        this.phase.set(MgbaPhase.Connected)
+      })
+      .catch(error => {
+        this.toastService.show(error, ToastType.Error, 4000)
+        console.error(error);
+        LinkDeviceUtils.sendCancel(statusEmitter).then(() => {
+          this.disconnected.emit();
+        })
+      })
   }
 }

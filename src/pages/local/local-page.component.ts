@@ -24,7 +24,7 @@ import { LocalController } from './local.controller';
         <div class="flex min-h-40 min-w-0" [inert]="!controller.isActive(seat)">
           <celio-tile-frame [heading]="'Player ' + (seat.index + 1)" [inactive]="!controller.isActive(seat)">
             <celio-device-selection [player]="seat.index"
-                                    (deviceReady)="controller.selectDevice(seat, $event)"
+                                    (emitStatusEmitter)="controller.selectDevice(seat, $event)"
                                     (deviceDisconnect)="controller.disconnectDevice(seat)" />
           </celio-tile-frame>
         </div>

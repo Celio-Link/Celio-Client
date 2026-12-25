@@ -1,9 +1,9 @@
-import { computed, DestroyRef, inject, Injectable, signal, WritableSignal } from '@angular/core';
+import {computed, DestroyRef, inject, Injectable, OnDestroy, OnInit, signal, WritableSignal} from '@angular/core';
 import { Subscription } from 'rxjs';
-import { StatusEmitterAbstract } from '../../shared/linkExchange/statusEmitter/statusEmitter.abstract';
 import { LocalLinkSession } from '../../shared/linkExchange/localLinkSession';
 import { LinkDeviceUtils } from '../../shared/linkDeviceUtils';
 import {ToastService, ToastType} from '../../services/toast.service';
+import {StatusEmitter} from '../../shared/linkExchange/statusEmitter/statusEmitter';
 
 export const LOCAL_SEATS = 4;
 // A link needs at least two players
@@ -12,7 +12,7 @@ const MIN_PLAYERS = 2;
 // One of the four device connections of this computer
 export interface LocalSeat {
   index: number;
-  device: WritableSignal<StatusEmitterAbstract | null>;
+  device: WritableSignal<StatusEmitter | null>;
 }
 
 // 'idle': no link, 'starting': link mode is being enabled on the devices, 'linked': the games can link
@@ -27,12 +27,12 @@ export enum LocalLinkState {
  * in a LocalLinkSession, in player order (Player 1's game leads), without a server.
  */
 @Injectable()
-export class LocalController {
+export class LocalController implements OnDestroy {
   private readonly toastService = inject(ToastService);
 
   readonly seats: readonly LocalSeat[] = Array.from({ length: LOCAL_SEATS }, (_, index) => ({
     index,
-    device: signal<StatusEmitterAbstract | null>(null),
+    device: signal<StatusEmitter | null>(null),
   }));
 
   readonly linkState = signal<LocalLinkState>(LocalLinkState.Idle);
@@ -43,7 +43,7 @@ export class LocalController {
 
   private session: LocalLinkSession | null = null;
   // The devices of the running link
-  private linkedDevices: StatusEmitterAbstract[] = [];
+  private linkedDevices: StatusEmitter[] = [];
   private sessionClosed: Subscription | null = null;
 
   constructor() {
@@ -51,6 +51,10 @@ export class LocalController {
       this.endLink();
       for (const seat of this.seats) seat.device()?.destroy();
     });
+  }
+
+  ngOnDestroy(): void {
+    this.linkedDevices.forEach((device) => {device.destroy()})
   }
 
   /**
@@ -61,7 +65,7 @@ export class LocalController {
     return seat.index === 0 || !!seat.device() || !!this.seats[seat.index - 1].device();
   }
 
-  selectDevice(seat: LocalSeat, statusEmitter: StatusEmitterAbstract): void {
+  selectDevice(seat: LocalSeat, statusEmitter: StatusEmitter): void {
     seat.device.set(statusEmitter);
   }
 
@@ -73,7 +77,6 @@ export class LocalController {
       this.toastService.show(`Player ${seat.index + 1} disconnected: the link has ended`, ToastType.Info);
     }
     seat.device.set(null);
-    await statusEmitter?.disconnect();
     statusEmitter?.destroy();
   }
 

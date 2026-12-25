@@ -1,38 +1,38 @@
 @switch (activeDevice()) {
   @case (DeviceKind.Gba) {
-    <celio-gba-wizard
+    <celio-gba-wizard #wizard
       [player]="player()"
       (message)="message.set($event)"
-      (ready)="deviceReady.emit($event)"
+      (deviceReady)="onDeviceReady($event)"
       (cancel)="back()"
       (disconnected)="disconnect()" />
   }
   @case (DeviceKind.Mgba) {
-    <celio-mgba-wizard
+    <celio-mgba-wizard #wizard
       (message)="message.set($event)"
-      (ready)="deviceReady.emit($event)"
+      (deviceReady)="onDeviceReady($event)"
       (cancel)="back()"
       (disconnected)="disconnect()" />
   }
   @case (DeviceKind.Browser) {
-    <celio-browser-wizard
+    <celio-browser-wizard #wizard
       [player]="player()"
       (message)="message.set($event)"
-      (ready)="deviceReady.emit($event)"
+      (deviceReady)="onDeviceReady($event)"
       (cancel)="back()"
       (disconnected)="disconnect()" />
   }
   @default {
     <div class="pick-list panel-box mt-2 mb-4 flex w-fit flex-col py-1.5">
-      @for (option of visibleOptions(); track option.kind) {
+      @for (option of visibleOptions(); track option.type) {
         <button
           type="button"
           class="pick-item font-Gen3 text-2xl focus-visible:outline-none"
-          [ngClass]="{ 'pointer-coarse:hidden': option.desktopOnly, 'is-cursor': cursor() === option.kind }"
-          [attr.aria-pressed]="selected() === option.kind"
-          (mouseenter)="cursor.set(option.kind)"
-          (focus)="cursor.set(option.kind)"
-          (click)="choose(option.kind)">
+          [ngClass]="{ 'pointer-coarse:hidden': option.desktopOnly, 'is-cursor': cursor() === option.type }"
+          [attr.aria-pressed]="selected() === option.type"
+          (mouseenter)="cursor.set(option.type)"
+          (focus)="cursor.set(option.type)"
+          (click)="choose(option.type)">
           {{ option.label }}
         </button>
       }

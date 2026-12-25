@@ -1,17 +1,29 @@
-import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  input,
+  linkedSignal,
+  OnInit,
+  output,
+  signal, viewChild
+} from '@angular/core';
 import { NgClass } from '@angular/common';
-import { DeviceKind } from '../../../models/device';
-import { StatusEmitterAbstract } from '../../../shared/linkExchange/statusEmitter/statusEmitter.abstract';
+import { Subscription } from 'rxjs';
 import { GbaWizardComponent } from './deviceWizard/gba/gbaWizard.component';
-import { WizardMessage } from './deviceWizard/deviceWizard.abstract';
+import {AbstractDeviceWizard, WizardMessage} from './deviceWizard/deviceWizard.abstract';
 import { MgbaWizardComponent } from './deviceWizard/mGBA/mgbaWizard.component';
 import { BrowserWizardComponent } from './deviceWizard/inbrowserEmu/browserWizard.component';
 import { TextBoxComponent } from '../../textBox/textBox.component';
+import {DeviceType, LinkDeviceService} from '../../../services/linkdevice.service';
+import {StatusEmitter} from '../../../shared/linkExchange/statusEmitter/statusEmitter';
 
 const DEFAULT_MESSAGE: WizardMessage = { text: 'How do you want to connect?', waiting: false, arrow: true};
 
 interface DeviceOption {
-  kind: DeviceKind;
+  type: DeviceType;
   label: string;
   desktopOnly?: boolean;
 }
@@ -23,43 +35,67 @@ interface DeviceOption {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-1 flex-col' },
 })
-export class DeviceSelectionComponent {
+export class DeviceSelectionComponent implements OnInit{
 
-  /** Whose device this is: this player's GB-Link or emulator. 0 for Player 1. */
-  protected readonly DeviceKind = DeviceKind;
+  private linkDeviceService = inject(LinkDeviceService);
+
+  protected readonly DeviceKind = DeviceType;
 
   readonly player = input(0);
 
-  readonly allowed = input<readonly DeviceKind[]>([DeviceKind.Gba, DeviceKind.Mgba, DeviceKind.Browser, DeviceKind.Switch]);
-  readonly selected = input<DeviceKind | null>(null);
+  readonly allowed = input<readonly DeviceType[]>([DeviceType.Gba, DeviceType.Mgba, DeviceType.Browser, DeviceType.Switch]);
+  readonly selected = input<DeviceType | null>(null);
 
-  readonly deviceSelected = output<DeviceKind>();
+  readonly deviceSelected = output<DeviceType>();
 
-  readonly deviceReady = output<StatusEmitterAbstract>();
+  readonly emitStatusEmitter = output<StatusEmitter>();
 
-  // The device was disconnected, by the wizard's Disconnect button or by unplugging it
   readonly deviceDisconnect = output<void>();
 
-  protected readonly activeDevice = signal<DeviceKind | null>(null);
+  protected readonly activeDevice = signal<DeviceType | null>(null);
 
   protected readonly message = signal(DEFAULT_MESSAGE);
+  private readonly wizard = viewChild<AbstractDeviceWizard>('wizard');
 
+  private messageSubscription?: Subscription;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.stopDeviceMessages());
+  }
+
+  ngOnInit(): void {
+    let connection = this.linkDeviceService.getConnection(this.player())
+    if (connection) {
+      this.choose(connection.type())
+    }
+  }
+
+  protected onDeviceReady(device: StatusEmitter): void {
+    this.stopDeviceMessages();
+    this.messageSubscription = device.message$().subscribe((outMessage: WizardMessage) => this.message.set(outMessage));
+    this.emitStatusEmitter.emit(device);
+  }
+
+  private stopDeviceMessages(): void {
+    this.messageSubscription?.unsubscribe();
+    this.messageSubscription = undefined;
+  }
   private readonly options: DeviceOption[] = [
-    { kind: DeviceKind.Gba, label: 'Gameboy Advance' },
-    { kind: DeviceKind.Switch, label: 'Nintendo Switch' },
-    { kind: DeviceKind.Mgba, label: 'mGBA', desktopOnly: true },
-    { kind: DeviceKind.Browser, label: 'Browser' },
+    { type: DeviceType.Gba, label: 'Gameboy Advance' },
+    { type: DeviceType.Switch, label: 'Nintendo Switch' },
+    { type: DeviceType.Mgba, label: 'mGBA', desktopOnly: true },
+    { type: DeviceType.Browser, label: 'Browser' },
   ];
 
   protected readonly visibleOptions = computed(() =>
-    this.options.filter((option) => this.allowed().includes(option.kind)),
+    this.options.filter((option) => this.allowed().includes(option.type)),
   );
 
-  protected readonly cursor = linkedSignal<DeviceKind | null>(
-    () => this.selected() ?? this.visibleOptions()[0]?.kind ?? null,
+  protected readonly cursor = linkedSignal<DeviceType | null>(
+    () => this.selected() ?? this.visibleOptions()[0]?.type ?? null,
   );
 
-  protected choose(kind: DeviceKind): void {
+  protected choose(kind: DeviceType): void {
     this.deviceSelected.emit(kind);
     this.activeDevice.set(kind);
   }
@@ -70,7 +106,12 @@ export class DeviceSelectionComponent {
   }
 
   protected back(): void {
+    this.stopDeviceMessages();
     this.activeDevice.set(null);
     this.message.set(DEFAULT_MESSAGE);
+  }
+
+  renewSession(): void {
+    this.wizard()?.renewSession();
   }
 }

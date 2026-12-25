@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import {ChangeDetectionStrategy, Component, inject, viewChild} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TileFrameComponent } from '../../layout/tile-frame.component';
 import { DeviceSelectionComponent } from '../../component/panel/deviceSelection/deviceSelection.component';
 import { PartyPanelComponent } from './party-panel.component';
@@ -14,7 +15,7 @@ import { SimulatorController } from './simulator.controller';
   template: `
     <div class="flex min-h-40 min-w-0">
       <celio-tile-frame heading="Device Connection">
-        <celio-device-selection (deviceReady)="controller.selectDevice($event)"
+        <celio-device-selection #deviceSelection (emitStatusEmitter)="controller.selectDevice($event)"
                                 (deviceDisconnect)="controller.disconnectDevice()" />
       </celio-tile-frame>
     </div>
@@ -24,4 +25,11 @@ import { SimulatorController } from './simulator.controller';
 })
 export class SimulatorPageComponent {
   protected readonly controller = inject(SimulatorController);
+  private readonly deviceSelection = viewChild.required<DeviceSelectionComponent>('deviceSelection');
+
+  constructor() {
+    this.controller.renewSession$
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.deviceSelection().renewSession());
+  }
 }

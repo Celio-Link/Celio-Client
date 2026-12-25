@@ -1,55 +1,74 @@
-import { Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { LinkDeviceConnection } from './linkDevice/linkDeviceConnection';
-import { USB_OPTIONS, UsbLinkDevice } from './linkDevice/usbLinkDevice';
-import { SERIAL_OPTIONS, SerialLinkDevice } from './linkDevice/serialLinkDevice';
+import { USB_OPTIONS, UsbLinkDevice } from './linkDevice/usb.linkDevice';
+import { SERIAL_OPTIONS, SerialLinkDevice } from './linkDevice/serial.linkDevice';
+import { SWITCH_SERIAL_OPTIONS, SwitchLinkDevice } from './linkDevice/switch.linkDevice';
+import { Activity } from './linkDevice/switch/translator';
+import { ToastService, ToastType } from './toast.service';
+import {WebsocketLinkDevice} from './linkDevice/websocket.linkDevice';
+import {take} from 'rxjs';
 
-/** How the GB-Link is connected: WebUSB, or Web Serial where WebUSB is missing. */
-export enum ConnectionMode {
-  Usb,
-  Serial,
+export enum DeviceType {
+  Gba = 'gba',
+  Mgba = 'mgba',
+  Browser = 'browser',
+  Switch = 'switch',
 }
 
 export enum ConnectResult {
   Connected,
-  Failed,
   InUse,
 }
 
-/**
- * The GB-Links, one per player (up to four on the Local page). Like the emulators, a player's
- * GB-Link stays connected when the page changes: Online and Simulator use Player 1's.
- */
 @Injectable({ providedIn: 'root' })
 export class LinkDeviceService {
   private readonly connections: (LinkDeviceConnection | undefined)[] = [];
+  private readonly toastService = inject(ToastService);
 
-  /** The player's connected GB-Link, 0 for Player 1. Undefined while it has none. */
   getConnection(index: number): LinkDeviceConnection | undefined {
-    const connection = this.connections[index];
-    return connection?.isConnected() ? connection : undefined;
+    return this.connections[index];
   }
 
-  /** Lets the person pick a GB-Link in the browser's dialog, and opens it for the player. */
-  async connect(index: number, mode: ConnectionMode): Promise<ConnectResult> {
-    try {
+  /**
+   * Opens the connection for a specific type
+   * @throws {Error} should something go wrong
+   */
+  async connect(index: number, deviceType: DeviceType, activity?: Activity): Promise<ConnectResult> {
+
       let connection: LinkDeviceConnection;
-      if (mode === ConnectionMode.Usb) {
-        const device = await navigator.usb.requestDevice(USB_OPTIONS);
-        // Only this page's GB-Links count: only this service opens them
-        if (device.opened) return ConnectResult.InUse;
-        connection = await UsbLinkDevice.open(device);
-      } else {
-        const port = await navigator.serial.requestPort(SERIAL_OPTIONS);
-        // readable is null while the port is closed
-        if (port.readable) return ConnectResult.InUse;
-        connection = await SerialLinkDevice.open(port);
+
+      switch(deviceType) {
+        case DeviceType.Gba:
+          if (navigator.usb !== undefined) {
+            const device = await navigator.usb.requestDevice(USB_OPTIONS);
+            if (device.opened) return ConnectResult.InUse;
+            connection = await UsbLinkDevice.open(device);
+          } else {
+            const port = await navigator.serial.requestPort(SERIAL_OPTIONS);
+            if (port.readable) return ConnectResult.InUse;
+            connection = await SerialLinkDevice.open(port);
+          }
+          break;
+
+        case DeviceType.Mgba:
+          connection = await WebsocketLinkDevice.open()
+          break;
+
+        //case DeviceType.Browser: break;
+
+        case DeviceType.Switch:
+          let port: SerialPort;
+          port = await navigator.serial.requestPort(SWITCH_SERIAL_OPTIONS);
+          if (port.readable) return ConnectResult.InUse;
+          connection = await SwitchLinkDevice.open(port, activity!);
+          break;
       }
-      await this.getConnection(index)?.disconnect();
-      this.connections[index] = connection;
+
+      this.connections[index] = connection!;
+
+      this.connections[index].disconnectEvents$.pipe(take(1)).subscribe(() => {
+          this.connections[index] = undefined;
+      })
       return ConnectResult.Connected;
-    } catch (err) {
-      console.log('Connection to Celio Device failed', err);
-      return ConnectResult.Failed;
-    }
   }
 }

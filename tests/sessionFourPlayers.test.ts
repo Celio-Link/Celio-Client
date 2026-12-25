@@ -4,7 +4,7 @@ import { PlayerSessionService } from "../src/services/playersession.service.js";
 import { SocketIOService } from "../src/services/socketIO.service";
 import { LinkExchangeSession } from '../src/shared/linkExchange/linkExchangeSession';
 import { CommandEmitterSocketIO } from '../src/shared/linkExchange/commandEmitter/commandEmitter.socketIO';
-import { StatusEmitterLinkDevice } from '../src/shared/linkExchange/statusEmitter/statusEmitter.linkDevice';
+import { StatusEmitter } from '../src/shared/linkExchange/statusEmitter/statusEmitter';
 import { CommandType, DataArray, LinkDeviceServiceMock } from "./mocks/service/linkdevice.service.mock";
 import { CelioDeviceMock } from './mocks/celioDeviceMock';
 
@@ -30,7 +30,7 @@ async function startLinkedSession(celioDevices: CelioDeviceMock[]) {
   for (const celioDevice of celioDevices) {
     const player = await connectPlayer();
     const linkDeviceServiceMock = new LinkDeviceServiceMock(celioDevice, celioDevice);
-    new LinkExchangeSession(new CommandEmitterSocketIO(player.websocketService), new StatusEmitterLinkDevice(linkDeviceServiceMock as any));
+    new LinkExchangeSession(new CommandEmitterSocketIO(player.websocketService), new StatusEmitter(linkDeviceServiceMock as any));
     players.push({ ...player, linkDeviceServiceMock });
   }
 

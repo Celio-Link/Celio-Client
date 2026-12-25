@@ -6,7 +6,7 @@ import { LinkDeviceServiceMock, DataArray } from "./mocks/service/linkdevice.ser
 import {CelioDeviceMock} from './mocks/celioDeviceMock';
 import {DataPacket} from '../src/shared/linkExchange/common';
 import {CommandEmitterSocketIO} from '../src/shared/linkExchange/commandEmitter/commandEmitter.socketIO';
-import {StatusEmitterLinkDevice} from '../src/shared/linkExchange/statusEmitter/statusEmitter.linkDevice';
+import {StatusEmitter} from '../src/shared/linkExchange/statusEmitter/statusEmitter';
 
 class LinkDeviceExchangeMockWrongSequence extends LinkExchangeSession {
 
@@ -51,7 +51,7 @@ test("Exchange Data in wrong sequence", {timeout: 10000}, () => new Promise<void
   const websocketServiceA = new SocketIOService();
   const playerSessionServiceA = new PlayerSessionService(websocketServiceA);
   const linkDeviceServiceMockA = new LinkDeviceServiceMock(celioDeviceA, LoopBackDataGeneratorB);
-  const linkDeviceExchangeServiceA = new LinkDeviceExchangeMockWrongSequence(new CommandEmitterSocketIO(websocketServiceA), new StatusEmitterLinkDevice(linkDeviceServiceMockA as any));
+  const linkDeviceExchangeServiceA = new LinkDeviceExchangeMockWrongSequence(new CommandEmitterSocketIO(websocketServiceA), new StatusEmitter(linkDeviceServiceMockA as any));
   await websocketServiceA.connect();
   let sessionInfo = await playerSessionServiceA.createSession(2)
   expect(sessionInfo.full).toEqual(false);
@@ -59,7 +59,7 @@ test("Exchange Data in wrong sequence", {timeout: 10000}, () => new Promise<void
   const websocketServiceB = new SocketIOService();
   const playerSessionServiceB = new PlayerSessionService(websocketServiceB);
   const linkDeviceServiceMockB = new LinkDeviceServiceMock(LoopBackDataGeneratorB, celioDeviceA);
-  const linkDeviceExchangeServiceB = new LinkExchangeSession(new CommandEmitterSocketIO(websocketServiceB), new StatusEmitterLinkDevice(linkDeviceServiceMockB as any));
+  const linkDeviceExchangeServiceB = new LinkExchangeSession(new CommandEmitterSocketIO(websocketServiceB), new StatusEmitter(linkDeviceServiceMockB as any));
   await websocketServiceB.connect();
   sessionInfo = await playerSessionServiceB.enterSession(sessionInfo.id)
   expect(sessionInfo.full).toEqual(true);

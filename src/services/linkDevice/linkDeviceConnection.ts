@@ -1,5 +1,6 @@
 import { Observable, Subject } from 'rxjs';
 import { Command, DATA_ARRAY_LENGTH, DataArray, LinkStatus } from '../../shared/linkExchange/common';
+import {DeviceType} from '../linkdevice.service';
 
 
 export interface LinkDeviceConnection {
@@ -8,23 +9,23 @@ export interface LinkDeviceConnection {
   readonly dataRawEvents$: Observable<Uint8Array>;
   readonly disconnectEvents$: Observable<void>;
 
-  isConnected(): boolean;
-
   sendData(data: DataArray): Promise<boolean>;
   sendDataRaw(data: Uint8Array): Promise<boolean>;
   sendCommand(command: Command): Promise<boolean>;
   disconnect(): Promise<void>;
+  type(): DeviceType;
 }
 
 /** The events both transports share. */
 export abstract class LinkDeviceBase implements LinkDeviceConnection {
+
   protected readonly statusSubject = new Subject<LinkStatus>();
   readonly statusEvents$ = this.statusSubject.asObservable();
 
-  private readonly dataSubject = new Subject<DataArray>();
+  protected readonly dataSubject = new Subject<DataArray>();
   readonly dataEvents$ = this.dataSubject.asObservable();
 
-  private readonly dataRawSubject = new Subject<Uint8Array>();
+  protected readonly dataRawSubject = new Subject<Uint8Array>();
   readonly dataRawEvents$ = this.dataRawSubject.asObservable();
 
   protected readonly disconnectSubject = new Subject<void>();
@@ -36,9 +37,9 @@ export abstract class LinkDeviceBase implements LinkDeviceConnection {
     else if (bytes.byteLength > 0) this.dataRawSubject.next(bytes);
   }
 
-  abstract isConnected(): boolean;
   abstract sendData(data: DataArray): Promise<boolean>;
   abstract sendDataRaw(data: Uint8Array): Promise<boolean>;
   abstract sendCommand(command: Command): Promise<boolean>;
   abstract disconnect(): Promise<void>;
+  abstract type(): DeviceType;
 }

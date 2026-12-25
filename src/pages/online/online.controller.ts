@@ -1,14 +1,14 @@
-import { DestroyRef, inject, Injectable, signal } from '@angular/core';
+import {DestroyRef, inject, Injectable, OnDestroy, signal} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LinkExchangeSession } from '../../shared/linkExchange/linkExchangeSession';
 import { PlayerSessionService, PlayerState, PlayerUpdate, SessionState } from '../../services/playersession.service';
 import { SocketIOService } from '../../services/socketIO.service';
 import {ToastService, ToastType} from '../../services/toast.service';
 import { OnlineStep, onlineStepIndex } from './online-panel.component';
-import { StatusEmitterAbstract } from '../../shared/linkExchange/statusEmitter/statusEmitter.abstract';
 import { OnlinePlayer } from './online-player-panel.component';
 import {CommandEmitterSocketIO} from '../../shared/linkExchange/commandEmitter/commandEmitter.socketIO';
 import {take} from 'rxjs';
+import {StatusEmitter} from '../../shared/linkExchange/statusEmitter/statusEmitter';
 
 const MIN_PLAYERS = 2;
 const MAX_PLAYERS = 4;
@@ -22,7 +22,7 @@ function emptyPlayers(): OnlinePlayer[] {
 }
 
 @Injectable()
-export class OnlineController {
+export class OnlineController implements OnDestroy {
   private readonly playerSessionService = inject(PlayerSessionService);
   private readonly socket = inject(SocketIOService);
   private readonly toastService = inject(ToastService);
@@ -34,7 +34,7 @@ export class OnlineController {
   readonly step = signal<OnlineStep>(OnlineStep.Connect);
 
   private linkSession: LinkExchangeSession | undefined = undefined;
-  private statusEmitter: StatusEmitterAbstract | undefined = undefined;
+  private statusEmitter: StatusEmitter | undefined = undefined;
 
   constructor() {
     this.playerSessionService.partnerEvents$
@@ -58,7 +58,11 @@ export class OnlineController {
     inject(DestroyRef).onDestroy(() => this.leaveSession());
   }
 
-  selectDevice(statusEmitter: StatusEmitterAbstract): void {
+  ngOnDestroy(): void {
+    this.statusEmitter?.destroy();
+  }
+
+  selectDevice(statusEmitter: StatusEmitter): void {
     this.statusEmitter = statusEmitter;
     this.step.set(OnlineStep.Session);
   }
@@ -69,7 +73,6 @@ export class OnlineController {
     this.statusEmitter = undefined;
     this.players.set(emptyPlayers());
     this.step.set(OnlineStep.Connect);
-    await statusEmitter?.disconnect();
     statusEmitter?.destroy();
   }
 
@@ -93,8 +96,6 @@ export class OnlineController {
     this.playerSessionService.leaveSession();
     this.endSession();
   }
-
-  startLink() {}
 
   copySessionId(): void {
     const id = this.sessionId();

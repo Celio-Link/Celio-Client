@@ -1,5 +1,7 @@
 import { Command, DataArray, LinkStatus } from '../../shared/linkExchange/common';
 import { LinkDeviceBase } from './linkDeviceConnection';
+import {firmwareAtLeast, LinkDeviceUtils, MIN_FIRMWARE} from '../../shared/linkDeviceUtils';
+import {DeviceType} from '../linkdevice.service';
 
 const STATUS_ENDPOINT = 1;
 const DATA_ENDPOINT = 2;
@@ -19,7 +21,13 @@ export const USB_OPTIONS: USBDeviceRequestOptions = {
 export class UsbLinkDevice extends LinkDeviceBase {
   private connected = true;
 
+  override type(): DeviceType {
+    return DeviceType.Gba;
+  }
+
   static async open(device: USBDevice): Promise<UsbLinkDevice> {
+    let usbLinkDevice: UsbLinkDevice;
+
     try {
       await device.open();
       await device.selectConfiguration(1);
@@ -28,7 +36,22 @@ export class UsbLinkDevice extends LinkDeviceBase {
       await device.close().catch(() => undefined);
       throw error;
     }
-    return new UsbLinkDevice(device);
+
+    usbLinkDevice = new UsbLinkDevice(device);
+
+    const version = await LinkDeviceUtils.getFirmwareVersion(usbLinkDevice)
+      ?? await LinkDeviceUtils.getFirmwareVersion(usbLinkDevice);
+
+    if (!version || !firmwareAtLeast(version, MIN_FIRMWARE)) {
+      let error = new Error();
+      const min = `v${MIN_FIRMWARE.major}.${MIN_FIRMWARE.minor}.${MIN_FIRMWARE.patch}`;
+      const have = version ? `firmware v${version.major}.${version.minor}.${version.patch}` : 'an older firmware';
+      error.message = `This adapter runs ${have}. Update it to ${min} or newer, then connect again.`;
+      console.error(error);
+      throw error;
+    }
+
+    return usbLinkDevice
   }
 
   private constructor(private readonly device: USBDevice) {
@@ -43,7 +66,6 @@ export class UsbLinkDevice extends LinkDeviceBase {
     if (event.device !== this.device) return;
     console.log('USB device disconnected:', event.device);
     this.closed();
-    this.disconnectSubject.next();
   };
 
   isConnected(): boolean {
@@ -101,12 +123,13 @@ export class UsbLinkDevice extends LinkDeviceBase {
 
   async disconnect(): Promise<void> {
     if (!this.connected) return;
-    this.closed();
     await this.device.close();
+    this.closed();
   }
 
   private closed(): void {
     this.connected = false;
     navigator.usb.removeEventListener('disconnect', this.onUnplug);
+    this.disconnectSubject.next();
   }
 }

@@ -6,7 +6,6 @@ import {merge, Observable} from 'rxjs';
 import {Command, CommandType, DataArray, LinkStatus} from '../../shared/linkExchange/common';
 import {GbaLinkPort} from './gbaLinkPort';
 import {OnlineLinkAdapter} from './onlineLinkAdapter';
-import {AdvanceWarsLinkAdapter} from './advanceWarsLinkAdapter';
 
 /** What the client sees of the adapter in one link mode. */
 export interface LinkModeAdapter {
@@ -31,7 +30,7 @@ export class LinkAdapter implements LinkModeAdapter {
 
   /** now: the clock for the link's timeouts, in ms; the page's own by default. */
   constructor(port: GbaLinkPort, now?: () => number) {
-    this.modes = [new OnlineLinkAdapter(port), new AdvanceWarsLinkAdapter(port, now)];
+    this.modes = [new OnlineLinkAdapter(port)];
     this.status$ = merge(...this.modes.map(mode => mode.status$));
     this.data$ = merge(...this.modes.map(mode => mode.data$));
   }

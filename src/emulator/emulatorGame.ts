@@ -4,12 +4,9 @@
  * linked through the Advance Wars mode. The known cartridge dumps name the game a ROM is,
  */
 import {crc32, headerCode, knownRom, pokemonGame, PokemonRom, romTitle} from './pokemonRom';
-import {AdvanceWarsRom, advanceWarsGame, advanceWarsVariant, knownAdvanceWarsRom} from './advanceWarsRom';
-import {GameVariant} from './link/awProtocol';
 
 export enum GameSeries {
-  Pokemon = 'pokemon',
-  AdvanceWars = 'advanceWars',
+  Pokemon = 'pokemon'
 }
 
 export interface EmulatorGame {
@@ -23,11 +20,8 @@ export interface EmulatorGame {
   title: string;
   /** Bytes of the battery save a cartridge of the game holds, 0 when the dump isn't known */
   saveSize: number;
-  /** The variant of the Advance Wars mode the game links with, when its dump or header says */
-  awVariant?: GameVariant;
   /** The known dump, if it is one */
   pokemon?: PokemonRom;
-  advanceWars?: AdvanceWarsRom;
 }
 
 export interface GameCheck {
@@ -40,19 +34,16 @@ const POKEMON_SAVE_SIZE = 0x20000;
 const ADVANCE_WARS_SAVE_SIZE = 0x10000;
 
 const SERIES_PAGE: Record<GameSeries, string> = {
-  [GameSeries.Pokemon]: 'Online Emulator Link',
-  [GameSeries.AdvanceWars]: 'Advance Wars',
+  [GameSeries.Pokemon]: 'Online Emulator Link'
 };
 
 const SERIES_GAMES: Record<GameSeries, string> = {
-  [GameSeries.Pokemon]: 'Pokémon Ruby, Sapphire, Emerald, FireRed or LeafGreen',
-  [GameSeries.AdvanceWars]: 'Advance Wars or Advance Wars 2',
+  [GameSeries.Pokemon]: 'Pokémon Ruby, Sapphire, Emerald, FireRed or LeafGreen'
 };
 
 /** The series of a known dump by its CRC-32. */
 export function knownSeries(crc: string): GameSeries | undefined {
   if (knownRom(crc)) return GameSeries.Pokemon;
-  if (knownAdvanceWarsRom(crc)) return GameSeries.AdvanceWars;
   return undefined;
 }
 
@@ -64,17 +55,8 @@ export function romFileName(fileName: string): string {
 /** The game a ROM is, played on a page of one series; `name` names it when it isn't a known dump. */
 export function describeGame(crc: string, rom: Uint8Array, series: GameSeries, name: string): EmulatorGame {
   const pokemon = knownRom(crc);
-  if (pokemon) {
-    return { series, crc32: crc, name: pokemon.name, title: romTitle(pokemon), saveSize: POKEMON_SAVE_SIZE, pokemon };
-  }
-  const advanceWars = knownAdvanceWarsRom(crc);
-  if (advanceWars) {
-    return {
-      series, crc32: crc, name: advanceWars.name, title: advanceWars.game, saveSize: ADVANCE_WARS_SAVE_SIZE,
-      awVariant: advanceWars.variant, advanceWars,
-    };
-  }
-  return { series, crc32: crc, name, title: name, saveSize: 0, awVariant: advanceWarsVariant(headerCode(rom)) };
+
+  return { series, crc32: crc, name: pokemon!.name, title: romTitle(pokemon!), saveSize: POKEMON_SAVE_SIZE, pokemon };
 }
 
 /** The game a ROM file is, played on a page of one series, and what the player should know about it. */
@@ -84,14 +66,13 @@ export function identifyGame(rom: Uint8Array, series: GameSeries, fileName: stri
 }
 
 function notice(game: EmulatorGame, code: string): string | undefined {
-  const known: GameSeries | undefined = game.pokemon ? GameSeries.Pokemon : game.advanceWars ? GameSeries.AdvanceWars : undefined;
+  const known: GameSeries | undefined = game.pokemon ? GameSeries.Pokemon : undefined;
   if (known === game.series) return undefined;
   if (known) return `This is ${game.title}. It plays here, but it links on the ${SERIES_PAGE[known]} page.`;
   // Not a known dump: its header may still say which game it is
   const pokemon = pokemonGame(code);
-  const advanceWars = advanceWarsGame(code);
-  const title = pokemon ? `Pokémon ${pokemon}` : advanceWars;
-  const titleSeries: GameSeries | undefined = pokemon ? GameSeries.Pokemon : advanceWars ? GameSeries.AdvanceWars : undefined;
+  const title = `Pokémon ${pokemon}`;
+  const titleSeries: GameSeries | undefined = pokemon ? GameSeries.Pokemon  : undefined;
   if (titleSeries === game.series) return `This ${title} ROM isn't a known cartridge dump. It plays, but linking may not work.`;
   if (titleSeries) return `This looks like ${title}. It plays here, but it links on the ${SERIES_PAGE[titleSeries]} page.`;
   return `This isn't a known ${SERIES_GAMES[game.series]} ROM. It plays, but linking may not work.`;

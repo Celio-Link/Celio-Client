@@ -1,7 +1,7 @@
 import {CancelCommand, CommandType, GetFirmwareInfoCommand, LinkStatus, FirmwareVersion, LinkMode, SetModeCommand} from './linkExchange/common';
-import {StatusEmitterAbstract} from './linkExchange/statusEmitter/statusEmitter.abstract';
 import {LinkDeviceConnection} from '../services/linkDevice/linkDeviceConnection';
 import {catchError, filter, firstValueFrom, map, of, Subscription, take, timeout} from 'rxjs';
+import {StatusEmitter} from './linkExchange/statusEmitter/statusEmitter';
 
 /** The oldest firmware the client links with: older ones speak another link protocol. */
 export const MIN_FIRMWARE: FirmwareVersion = { major: 3, minor: 0, patch: 0 };
@@ -13,7 +13,7 @@ export function firmwareAtLeast(version: FirmwareVersion, min: FirmwareVersion):
 }
 
 export class LinkDeviceUtils {
-  static sendCancel(statusEmitter: StatusEmitterAbstract):Promise<void> {
+  static sendCancel(statusEmitter: StatusEmitter):Promise<void> {
     return new Promise<void>((resolve, reject) => {
       statusEmitter.receiveCommand(new CancelCommand()).then(ok => {
         if (!ok) {
@@ -24,7 +24,7 @@ export class LinkDeviceUtils {
     });
   }
 
-  private static enableLinkMode(statusEmitter: StatusEmitterAbstract, mode: LinkMode = LinkMode.onlineLink, variant?: number): Promise<void> {
+  private static enableLinkMode(statusEmitter: StatusEmitter, mode: LinkMode = LinkMode.onlineLink, variant?: number): Promise<void> {
     return new Promise<void>((resolve, reject) => {
       statusEmitter.receiveCommand(new SetModeCommand(mode, variant)).then(ok => {
         if (!ok) {
@@ -35,7 +35,7 @@ export class LinkDeviceUtils {
     })
   }
 
-  private static createReadyPromise(statusEmitter: StatusEmitterAbstract, timeoutMs = 2500): Promise<void> {
+  private static createReadyPromise(statusEmitter: StatusEmitter, timeoutMs = 2500): Promise<void> {
     return new Promise<void>((resolve, reject) => {
       let subscription: Subscription | undefined;
       const timer = setTimeout(() => {
@@ -52,7 +52,6 @@ export class LinkDeviceUtils {
       let past = true;
       subscription = statusEmitter.status$().subscribe(status => {
         if (past) return;
-        console.log("Status: " + LinkStatus[status]);
         if (status === LinkStatus.DeviceReady) {
           cleanup();
           resolve();
@@ -62,7 +61,7 @@ export class LinkDeviceUtils {
     });
   }
 
-  static async tryEnableLinkMode(statusEmitter: StatusEmitterAbstract, mode: LinkMode = LinkMode.onlineLink, variant?: number) {
+  static async tryEnableLinkMode(statusEmitter: StatusEmitter, mode: LinkMode = LinkMode.onlineLink, variant?: number) {
     const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
     const waitForReady = this.createReadyPromise(statusEmitter);
 

@@ -1,13 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, OnInit, output, signal, untracked } from '@angular/core';
-import { DeviceWizard, WizardMessage } from '../deviceWizard.abstract';
-import { StatusEmitterAbstract } from '../../../../../shared/linkExchange/statusEmitter/statusEmitter.abstract';
-import { StatusEmitterEmulator } from '../../../../../shared/linkExchange/statusEmitter/statusEmitter.emulator';
+import { AbstractDeviceWizard, WizardMessage } from '../deviceWizard.abstract';
 import { LinkDeviceUtils } from '../../../../../shared/linkDeviceUtils';
 import { EmulatorComponent } from '../../../../emulator/emulator.component';
 import { EmulatorService } from '../../../../../services/emulator.service';
 import { EmulatorPlayer } from '../../../../../services/emulator/emulatorPlayer';
 import {ToastService, ToastType} from '../../../../../services/toast.service';
 import { GameSeries } from '../../../../../emulator/emulatorGame';
+import {StatusEmitter} from '../../../../../shared/linkExchange/statusEmitter/statusEmitter';
 
 // 'loading': the emulator itself, 'pick': choose a game, 'linking': enabling link mode, 'connected': ready
 enum BrowserPhase {
@@ -36,11 +35,11 @@ const EXTENSIONS: Record<DropTarget, RegExp> = { [DropTarget.Rom]: /\.gba$/i, [D
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-1 flex-col' },
 })
-export class BrowserWizardComponent implements DeviceWizard, OnInit {
+export class BrowserWizardComponent implements AbstractDeviceWizard, OnInit {
   /** Whose emulator plays: 0 for Player 1, the only one outside the Local page. */
   readonly player = input(0);
   readonly message = output<WizardMessage>();
-  readonly ready = output<StatusEmitterAbstract>();
+  readonly deviceReady = output<StatusEmitter>();
   readonly cancel = output<void>();
   readonly disconnected = output<void>();
 
@@ -86,7 +85,7 @@ export class BrowserWizardComponent implements DeviceWizard, OnInit {
   }
 
   // The device of the running game, from the moment link mode is being enabled
-  private device: StatusEmitterEmulator | undefined;
+  //private device: StatusEmitterEmulator | undefined;
   // The device went to the controller, which destroys it from then on
   private handedOver = false;
   // Outputs can't emit any more once the wizard is gone
@@ -95,7 +94,7 @@ export class BrowserWizardComponent implements DeviceWizard, OnInit {
   constructor() {
     inject(DestroyRef).onDestroy(() => {
       this.destroyed = true;
-      if (!this.handedOver) this.device?.destroy();
+      //if (!this.handedOver) this.device?.destroy();
     });
 
     // A dropped save replaces the kept save of the chosen game, once that game is known
@@ -197,48 +196,52 @@ export class BrowserWizardComponent implements DeviceWizard, OnInit {
   /** Leaves the session and closes the game, so the next connect starts by choosing a game again. */
   protected disconnect(): void {
     // The device is the controller's: closing the game mustn't report a second disconnect
-    this.device = undefined;
+    //this.device = undefined;
     // First, so the controller still cancels the link of a running game
     this.disconnected.emit();
     this.emulatorService.close();
   }
 
   private gameLoaded(): void {
-    const adapter = this.emulatorService.linkAdapter;
-    if (this.device || !adapter) return;
-
-    const device = (this.device = new StatusEmitterEmulator(adapter));
-    this.phase.set(BrowserPhase.Linking);
-    this.message.emit({ text: 'Starting link mode', waiting: true });
-    LinkDeviceUtils.tryEnableLinkMode(device)
-      .then(() => {
-        if (this.destroyed || this.device !== device) return;
-        this.phase.set(BrowserPhase.Connected);
-        this.message.emit({ text: 'Connected!' });
-        this.handedOver = true;
-        this.ready.emit(device);
-      })
-      .catch((error) => {
-        if (this.destroyed) return;
-        this.toastService.show(String(error?.message ?? error), ToastType.Error, 4000);
-        console.error(error);
-      });
+    // const adapter = this.emulatorService.linkAdapter;
+    // //if (this.device || !adapter) return;
+    //
+    // const device = (this.device = new StatusEmitter(adapter));
+    // this.phase.set(BrowserPhase.Linking);
+    // this.message.emit({ text: 'Starting link mode', waiting: true });
+    // LinkDeviceUtils.tryEnableLinkMode(device)
+    //   .then(() => {
+    //     if (this.destroyed || this.device !== device) return;
+    //     this.phase.set(BrowserPhase.Connected);
+    //     this.message.emit({ text: 'Connected!' });
+    //     this.handedOver = true;
+    //     this.deviceReady.emit(device);
+    //   })
+    //   .catch((error) => {
+    //     if (this.destroyed) return;
+    //     this.toastService.show(String(error?.message ?? error), ToastType.Error, 4000);
+    //     console.error(error);
+    //   });
   }
 
   private gameClosed(): void {
-    if (!this.device) return;
-    if (this.handedOver) {
-      // The game of the session is gone: like unplugging the GBA
-      this.disconnected.emit();
-      return;
-    }
-    // Closed before link mode was on: choose again
-    this.device.destroy();
-    this.device = undefined;
-    this.rom.set(null);
-    this.romId.set(null);
-    this.save.set(null);
-    this.phase.set(BrowserPhase.Pick);
-    this.message.emit({ text: 'Choose your game and its save.' });
+    // if (!this.device) return;
+    // if (this.handedOver) {
+    //   // The game of the session is gone: like unplugging the GBA
+    //   this.disconnected.emit();
+    //   return;
+    // }
+    // // Closed before link mode was on: choose again
+    // this.device.destroy();
+    // this.device = undefined;
+    // this.rom.set(null);
+    // this.romId.set(null);
+    // this.save.set(null);
+    // this.phase.set(BrowserPhase.Pick);
+    // this.message.emit({ text: 'Choose your game and its save.' });
+  }
+
+  renewSession(): void {
+    throw new Error("Method not implemented.");
   }
 }

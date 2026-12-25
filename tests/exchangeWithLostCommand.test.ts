@@ -5,7 +5,7 @@ import { LinkExchangeSession } from '../src/shared/linkExchange/linkExchangeSess
 import { LinkDeviceServiceMock, DataArray } from "./mocks/service/linkdevice.service.mock";
 import { CelioDeviceMock } from './mocks/celioDeviceMock';
 import {CommandEmitterSocketIO} from '../src/shared/linkExchange/commandEmitter/commandEmitter.socketIO';
-import {StatusEmitterLinkDevice} from '../src/shared/linkExchange/statusEmitter/statusEmitter.linkDevice';
+import {StatusEmitter} from '../src/shared/linkExchange/statusEmitter/statusEmitter';
 
 /**
  * Loses the first device command sent by the server, like a command emitted into a dead connection.
@@ -46,7 +46,7 @@ test("Exchange Data with lost command", {timeout: 10000}, () => new Promise<void
   const websocketServiceA = new CommandLosingWebSocketService();
   const playerSessionServiceA = new PlayerSessionService(websocketServiceA);
   const linkDeviceServiceMockA = new LinkDeviceServiceMock(celioDeviceA, celioDeviceB);
-  const linkDeviceExchangeServiceA = new LinkExchangeSession(new CommandEmitterSocketIO(websocketServiceA), new StatusEmitterLinkDevice(linkDeviceServiceMockA as any));
+  const linkDeviceExchangeServiceA = new LinkExchangeSession(new CommandEmitterSocketIO(websocketServiceA), new StatusEmitter(linkDeviceServiceMockA as any));
   await websocketServiceA.connect();
   let sessionInfo = await playerSessionServiceA.createSession(2)
   expect(sessionInfo.full).toEqual(false);
@@ -54,7 +54,7 @@ test("Exchange Data with lost command", {timeout: 10000}, () => new Promise<void
   const websocketServiceB = new SocketIOService();
   const playerSessionServiceB = new PlayerSessionService(websocketServiceB);
   const linkDeviceServiceMockB = new LinkDeviceServiceMock(celioDeviceB, celioDeviceA);
-  const linkDeviceExchangeServiceB = new LinkExchangeSession(new CommandEmitterSocketIO(websocketServiceB), new StatusEmitterLinkDevice(linkDeviceServiceMockB as any));
+  const linkDeviceExchangeServiceB = new LinkExchangeSession(new CommandEmitterSocketIO(websocketServiceB), new StatusEmitter(linkDeviceServiceMockB as any));
   await websocketServiceB.connect();
   sessionInfo = await playerSessionServiceB.enterSession(sessionInfo.id)
   expect(sessionInfo.full).toEqual(true);

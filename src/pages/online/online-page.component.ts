@@ -15,7 +15,7 @@ import { OnlineController } from './online.controller';
   template: `
     <celio-tiled-layout [slots]="controller.players()" [arrangement]="TileArrangement.LeftPanel">
       <celio-tile-frame left heading="Device Connection">
-        <celio-device-selection (deviceReady)="controller.selectDevice($event)"
+        <celio-device-selection (emitStatusEmitter)="controller.selectDevice($event)"
                                 (deviceDisconnect)="controller.disconnectDevice()" />
       </celio-tile-frame>
 
