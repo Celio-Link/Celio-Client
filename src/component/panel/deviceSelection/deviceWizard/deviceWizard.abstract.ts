@@ -1,12 +1,10 @@
 import { OutputRef } from "@angular/core";
 import {StatusEmitter} from '../../../../shared/linkExchange/statusEmitter/statusEmitter';
 
-// Text for the device selection's text box. `waiting` adds animated dots while the wizard waits for something,
-// `arrow` the bobbing arrow in the corner. Both only show once the text is typed out.
 export interface WizardMessage {
   text: string;
-  waiting?: boolean;
-  arrow?: boolean;
+  waiting?: boolean; // show dots
+  arrow?: boolean; // show arrow
 }
 
 export abstract class AbstractDeviceWizard {

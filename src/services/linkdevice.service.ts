@@ -6,6 +6,8 @@ import { SWITCH_SERIAL_OPTIONS, SwitchLinkDevice } from './linkDevice/switch.lin
 import { Activity } from './linkDevice/switch/translator';
 import { ToastService, ToastType } from './toast.service';
 import {WebsocketLinkDevice} from './linkDevice/websocket.linkDevice';
+import {EmulatorLinkDevice} from './linkDevice/emulator.linkDevice';
+import {EmulatorService} from './emulator.service';
 import {take} from 'rxjs';
 
 export enum DeviceType {
@@ -24,6 +26,7 @@ export enum ConnectResult {
 export class LinkDeviceService {
   private readonly connections: (LinkDeviceConnection | undefined)[] = [];
   private readonly toastService = inject(ToastService);
+  private readonly emulatorService = inject(EmulatorService);
 
   getConnection(index: number): LinkDeviceConnection | undefined {
     return this.connections[index];
@@ -54,7 +57,15 @@ export class LinkDeviceService {
           connection = await WebsocketLinkDevice.open()
           break;
 
-        //case DeviceType.Browser: break;
+        case DeviceType.Browser: {
+          // The connection index is the emulator player's: up to four on the Local page
+          const player = this.emulatorService.player(index);
+          if (!(await player.prepare()) || !player.linkAdapter) {
+            throw new Error('The emulator didn\'t load. Check your connection and try again.');
+          }
+          connection = new EmulatorLinkDevice(player.linkAdapter);
+          break;
+        }
 
         case DeviceType.Switch:
           let port: SerialPort;

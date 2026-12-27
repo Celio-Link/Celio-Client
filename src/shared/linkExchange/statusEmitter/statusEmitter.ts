@@ -6,7 +6,7 @@ import {WizardMessage} from '../../../component/panel/deviceSelection/deviceWiza
 
 export class StatusEmitter {
 
-  protected readonly statusSubject = new ReplaySubject<LinkStatus>();
+  protected readonly statusSubject = new ReplaySubject<LinkStatus>(1);
   protected readonly dataSubject = new Subject<DataArray>();
   protected readonly message = new Subject<WizardMessage>();
 

@@ -35,10 +35,14 @@
 }
 
 @if (phase() !== BrowserPhase.Loading) {
-  <!-- The game itself with its screen and buttons, played right here in the panel -->
-  <celio-emulator class="mt-2" [chooser]="false" [player]="player()" />
+  <!-- The game itself with its screen and buttons, played right here in the panel, in the middle of the free space.
+       While choosing, the drop zones take that space: there is no game to show yet -->
+  <div class="flex flex-col justify-center" [class.flex-1]="phase() !== BrowserPhase.Pick">
+    <celio-emulator class="mt-2" [chooser]="false" [player]="player()" />
+  </div>
 
-  @if (phase() === BrowserPhase.Connected) {
+  <!-- Also while link mode starts: Disconnect closes the game and ends the connection, whether it is open yet or not -->
+  @if (phase() === BrowserPhase.Linking || phase() === BrowserPhase.Connected) {
     <div class="flex justify-center py-4">
       <button type="button" class="btn btn-dash btn-error text-2xl" (click)="disconnect()">Disconnect</button>
     </div>

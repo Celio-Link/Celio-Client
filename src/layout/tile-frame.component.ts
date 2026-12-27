@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 // Shared frame for all panels of the tiled layout: menubox border (like the nav buttons)
 // with an optional heading. `inactive` grays the whole panel out, e.g. for empty seats.
+// `cancelable` adds a Cancel button beside the heading, which emits `cancel`.
 @Component({
   selector: 'celio-tile-frame',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -13,8 +14,13 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   },
   template: `
     <section class="panel-box relative flex min-w-0 flex-1 flex-col">
-      @if (heading()) {
-        <h2 class="font-Gen3 text-3xl">{{ heading() }}</h2>
+      @if (heading() || cancelable()) {
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="font-Gen3 text-3xl">{{ heading() }}</h2>
+          @if (cancelable()) {
+            <button type="button" class="btn btn-sm btn-outline btn-error shrink-0 text-2xl" (click)="cancel.emit()">Cancel</button>
+          }
+        </div>
       }
       <div class="flex min-h-0 flex-1 flex-col">
         <ng-content />
@@ -25,4 +31,6 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 export class TileFrameComponent {
   readonly heading = input<string>();
   readonly inactive = input(false);
+  readonly cancelable = input(false);
+  readonly cancel = output<void>();
 }

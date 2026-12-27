@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { TileFrameComponent } from '../../layout/tile-frame.component';
 import { DeviceSelectionComponent } from '../../component/panel/deviceSelection/deviceSelection.component';
 import { LocalPanelComponent } from './local-panel.component';
 import { LocalController } from './local.controller';
@@ -11,7 +10,7 @@ import { LocalController } from './local.controller';
  */
 @Component({
   selector: 'celio-local-page',
-  imports: [TileFrameComponent, DeviceSelectionComponent, LocalPanelComponent],
+  imports: [DeviceSelectionComponent, LocalPanelComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [LocalController],
   host: { class: 'flex flex-1 flex-col gap-4' },
@@ -22,11 +21,10 @@ import { LocalController } from './local.controller';
       @for (seat of controller.seats; track seat.index) {
         <!-- Inactive until the player before is connected: greyed out, and inert so it can't be clicked or tabbed into -->
         <div class="flex min-h-40 min-w-0" [inert]="!controller.isActive(seat)">
-          <celio-tile-frame [heading]="'Player ' + (seat.index + 1)" [inactive]="!controller.isActive(seat)">
-            <celio-device-selection [player]="seat.index"
-                                    (emitStatusEmitter)="controller.selectDevice(seat, $event)"
-                                    (deviceDisconnect)="controller.disconnectDevice(seat)" />
-          </celio-tile-frame>
+          <celio-device-selection [player]="seat.index" [heading]="'Player ' + (seat.index + 1)"
+                                  [inactive]="!controller.isActive(seat)"
+                                  (emitStatusEmitter)="controller.selectDevice(seat, $event)"
+                                  (deviceDisconnect)="controller.disconnectDevice(seat)" />
         </div>
       }
     </div>

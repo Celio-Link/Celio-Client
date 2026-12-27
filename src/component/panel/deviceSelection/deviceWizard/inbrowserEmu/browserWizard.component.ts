@@ -7,6 +7,10 @@ import { EmulatorPlayer } from '../../../../../services/emulator/emulatorPlayer'
 import {ToastService, ToastType} from '../../../../../services/toast.service';
 import { GameSeries } from '../../../../../emulator/emulatorGame';
 import {StatusEmitter} from '../../../../../shared/linkExchange/statusEmitter/statusEmitter';
+import {DeviceType, LinkDeviceService} from '../../../../../services/linkdevice.service';
+import {LinkDeviceConnection} from '../../../../../services/linkDevice/linkDeviceConnection';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+import {take} from 'rxjs';
 
 // 'loading': the emulator itself, 'pick': choose a game, 'linking': enabling link mode, 'connected': ready
 enum BrowserPhase {
@@ -45,6 +49,8 @@ export class BrowserWizardComponent implements AbstractDeviceWizard, OnInit {
 
   private readonly emulators = inject(EmulatorService);
   private readonly toastService = inject(ToastService);
+  private linkDeviceService = inject(LinkDeviceService);
+  private destroyRef = inject(DestroyRef);
 
   protected readonly phase = signal<BrowserPhase>(BrowserPhase.Loading);
   protected readonly BrowserPhase = BrowserPhase;
@@ -84,18 +90,17 @@ export class BrowserWizardComponent implements AbstractDeviceWizard, OnInit {
     return this.emulators.player(this.player());
   }
 
-  // The device of the running game, from the moment link mode is being enabled
-  //private device: StatusEmitterEmulator | undefined;
-  // The device went to the controller, which destroys it from then on
-  private handedOver = false;
+  private get connection(): LinkDeviceConnection | undefined {
+    return this.linkDeviceService.getConnection(this.player());
+  }
+
+  // The connection whose disconnect this wizard reports
+  private watched: LinkDeviceConnection | undefined;
   // Outputs can't emit any more once the wizard is gone
   private destroyed = false;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => {
-      this.destroyed = true;
-      //if (!this.handedOver) this.device?.destroy();
-    });
+    this.destroyRef.onDestroy(() => this.destroyed = true);
 
     // A dropped save replaces the kept save of the chosen game, once that game is known
     effect(() => {
@@ -106,12 +111,12 @@ export class BrowserWizardComponent implements AbstractDeviceWizard, OnInit {
       untracked(() => this.replaceKeptSave(save, id));
     });
 
-    // Loading a game connects it, closing it disconnects
+    // Loading a game links it, closing it goes back to choosing one; the connection stays
     effect(() => {
       const hasGame = !!this.emulatorService.game();
       untracked(() => {
         if (this.phase() === BrowserPhase.Loading) return;
-        if (hasGame) this.gameLoaded();
+        if (hasGame) this.connect();
         else this.gameClosed();
       });
     });
@@ -127,8 +132,12 @@ export class BrowserWizardComponent implements AbstractDeviceWizard, OnInit {
     }
     if (this.destroyed) return;
     this.phase.set(BrowserPhase.Pick);
-    if (this.emulatorService.game()) this.gameLoaded();
-    else this.message.emit({ text: 'Choose your game and its save.', arrow: true });
+    if (!this.emulatorService.game()) {
+      this.message.emit({ text: 'Choose your game and its save.', arrow: true });
+    }
+    else {
+      this.connect()
+    }
   }
 
   protected onDragOver(event: DragEvent, target: DropTarget): void {
@@ -193,55 +202,83 @@ export class BrowserWizardComponent implements AbstractDeviceWizard, OnInit {
     if (save) this.save.set(save);
   }
 
-  /** Leaves the session and closes the game, so the next connect starts by choosing a game again. */
+  /**
+   * Ends the connection and closes the game, so the next connect starts by choosing a game again.
+   * The connection's disconnect event tells the controller.
+   */
   protected disconnect(): void {
-    // The device is the controller's: closing the game mustn't report a second disconnect
-    //this.device = undefined;
     // First, so the controller still cancels the link of a running game
-    this.disconnected.emit();
+    this.connection?.disconnect();
     this.emulatorService.close();
   }
 
-  private gameLoaded(): void {
-    // const adapter = this.emulatorService.linkAdapter;
-    // //if (this.device || !adapter) return;
-    //
-    // const device = (this.device = new StatusEmitter(adapter));
-    // this.phase.set(BrowserPhase.Linking);
-    // this.message.emit({ text: 'Starting link mode', waiting: true });
-    // LinkDeviceUtils.tryEnableLinkMode(device)
-    //   .then(() => {
-    //     if (this.destroyed || this.device !== device) return;
-    //     this.phase.set(BrowserPhase.Connected);
-    //     this.message.emit({ text: 'Connected!' });
-    //     this.handedOver = true;
-    //     this.deviceReady.emit(device);
-    //   })
-    //   .catch((error) => {
-    //     if (this.destroyed) return;
-    //     this.toastService.show(String(error?.message ?? error), ToastType.Error, 4000);
-    //     console.error(error);
-    //   });
+  /** Links the loaded game: connects the emulator once, then enables link mode. */
+  private connect(): void {
+    // The effect and ngOnInit may both see the same game
+    if (this.phase() !== BrowserPhase.Pick) return;
+    this.phase.set(BrowserPhase.Linking);
+
+    const connection = this.connection;
+    if (connection) {
+      this.onConnected(connection);
+      return;
+    }
+    this.linkDeviceService.connect(this.player(), DeviceType.Browser)
+      .then(() => {
+        if (this.destroyed) return;
+        this.onConnected(this.connection!);
+      })
+      .catch(error => {
+        if (this.destroyed) return;
+        this.toastService.show(String(error?.message ?? error), ToastType.Error, 4000);
+        console.error(error);
+        this.phase.set(BrowserPhase.Pick);
+      });
   }
 
-  private gameClosed(): void {
-    // if (!this.device) return;
-    // if (this.handedOver) {
-    //   // The game of the session is gone: like unplugging the GBA
-    //   this.disconnected.emit();
-    //   return;
-    // }
-    // // Closed before link mode was on: choose again
-    // this.device.destroy();
-    // this.device = undefined;
-    // this.rom.set(null);
-    // this.romId.set(null);
-    // this.save.set(null);
-    // this.phase.set(BrowserPhase.Pick);
-    // this.message.emit({ text: 'Choose your game and its save.' });
+  private onConnected(connection: LinkDeviceConnection): void {
+    // The connection outlives games: its disconnect is only watched once
+    if (this.watched !== connection) {
+      this.watched = connection;
+      connection.disconnectEvents$
+        .pipe(take(1), takeUntilDestroyed(this.destroyRef))
+        .subscribe(() => this.disconnected.emit());
+    }
+    this.renewSession();
   }
 
   renewSession(): void {
-    throw new Error("Method not implemented.");
+    const connection = this.connection;
+    // Without a game the next one loaded starts the session
+    if (!connection || !this.emulatorService.game()) return;
+
+    this.phase.set(BrowserPhase.Linking);
+    this.message.emit({ text: 'Starting link mode', waiting: true });
+    const statusEmitter = new StatusEmitter(connection);
+
+    LinkDeviceUtils.tryEnableLinkMode(statusEmitter)
+      .then(() => {
+        if (this.destroyed) return;
+        this.phase.set(BrowserPhase.Connected);
+        this.deviceReady.emit(statusEmitter);
+        this.message.emit({ text: 'Connected!' });
+      })
+      .catch(error => {
+        console.error(error);
+        if (!this.destroyed) this.toastService.show(String(error?.message ?? error), ToastType.Error, 4000);
+        LinkDeviceUtils.sendCancel(statusEmitter).finally(() => {
+          statusEmitter.destroy();
+          if (!this.destroyed) this.disconnected.emit();
+        });
+      });
+  }
+
+  /** The game was closed: its link mode already ended. Choose a game again on the same connection. */
+  private gameClosed(): void {
+    this.rom.set(null);
+    this.romId.set(null);
+    this.save.set(null);
+    this.phase.set(BrowserPhase.Pick);
+    this.message.emit({ text: 'Choose your game and its save.' });
   }
 }

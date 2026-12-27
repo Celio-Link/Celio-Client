@@ -133,11 +133,7 @@ export class SimulatorController implements OnDestroy{
         gameOffer: (slot) => this.gameOffer.set(slot),
         otherRoom: () =>
           this.toastService.show('Only the Trade Center is available here. Choose it at the Pokémon Center clerk.', ToastType.Warning, 6000),
-        close: () =>
-        {
-          console.log("Closed.")
-          this.renewSessionSubject.next()
-        },
+        close: () => this.linkClosed(link),
       },
     });
 
@@ -152,6 +148,18 @@ export class SimulatorController implements OnDestroy{
       this.toastService.show(String(error?.message ?? error), ToastType.Error, 4000);
       console.error(error);
     });
+  }
+
+  /**
+   * The game closed the link: this session's link stops first, its emitter with it, and only then is a new
+   * session asked for. A link left running would act on the next session's statuses, e.g. answer its
+   * AwaitPlayerSettings before START is pressed.
+   */
+  private async linkClosed(link: CableLink): Promise<void> {
+    if (this.link !== link) return;
+    this.statusEmitter = undefined;
+    await this.stopLink();
+    this.renewSessionSubject.next();
   }
 
   private async stopLink(): Promise<void> {

@@ -16,7 +16,10 @@ import { GbaWizardComponent } from './deviceWizard/gba/gbaWizard.component';
 import {AbstractDeviceWizard, WizardMessage} from './deviceWizard/deviceWizard.abstract';
 import { MgbaWizardComponent } from './deviceWizard/mGBA/mgbaWizard.component';
 import { BrowserWizardComponent } from './deviceWizard/inbrowserEmu/browserWizard.component';
+import { SwitchWizardComponent } from './deviceWizard/switch/switchWizard.component';
 import { TextBoxComponent } from '../../textBox/textBox.component';
+import { TileFrameComponent } from '../../../layout/tile-frame.component';
+import { PickListDirective } from '../../pickList/pickList.directive';
 import {DeviceType, LinkDeviceService} from '../../../services/linkdevice.service';
 import {StatusEmitter} from '../../../shared/linkExchange/statusEmitter/statusEmitter';
 
@@ -30,10 +33,10 @@ interface DeviceOption {
 
 @Component({
   selector: 'celio-device-selection',
-  imports: [NgClass, GbaWizardComponent, MgbaWizardComponent, BrowserWizardComponent, TextBoxComponent],
+  imports: [NgClass, GbaWizardComponent, MgbaWizardComponent, BrowserWizardComponent, SwitchWizardComponent, TextBoxComponent, TileFrameComponent, PickListDirective],
   templateUrl: './deviceSelection.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'flex flex-1 flex-col' },
+  host: { class: 'flex flex-1 min-w-0' },
 })
 export class DeviceSelectionComponent implements OnInit{
 
@@ -42,6 +45,10 @@ export class DeviceSelectionComponent implements OnInit{
   protected readonly DeviceKind = DeviceType;
 
   readonly player = input(0);
+  /** The panel's heading; the Local page names its players' panels. */
+  readonly heading = input('Device Connection');
+  /** Grays the panel out, e.g. a seat that can't be connected yet. */
+  readonly inactive = input(false);
 
   readonly allowed = input<readonly DeviceType[]>([DeviceType.Gba, DeviceType.Mgba, DeviceType.Browser, DeviceType.Switch]);
   readonly selected = input<DeviceType | null>(null);
@@ -53,6 +60,8 @@ export class DeviceSelectionComponent implements OnInit{
   readonly deviceDisconnect = output<void>();
 
   protected readonly activeDevice = signal<DeviceType | null>(null);
+  /** The wizard handed its device over: from then on Disconnect ends it, not Cancel. */
+  protected readonly ready = signal(false);
 
   protected readonly message = signal(DEFAULT_MESSAGE);
   private readonly wizard = viewChild<AbstractDeviceWizard>('wizard');
@@ -72,6 +81,7 @@ export class DeviceSelectionComponent implements OnInit{
 
   protected onDeviceReady(device: StatusEmitter): void {
     this.stopDeviceMessages();
+    this.ready.set(true);
     this.messageSubscription = device.message$().subscribe((outMessage: WizardMessage) => this.message.set(outMessage));
     this.emitStatusEmitter.emit(device);
   }
@@ -101,12 +111,13 @@ export class DeviceSelectionComponent implements OnInit{
   }
 
   protected disconnect(): void {
-    this.back();
+    this.cancel();
     this.deviceDisconnect.emit();
   }
 
-  protected back(): void {
+  protected cancel(): void {
     this.stopDeviceMessages();
+    this.ready.set(false);
     this.activeDevice.set(null);
     this.message.set(DEFAULT_MESSAGE);
   }

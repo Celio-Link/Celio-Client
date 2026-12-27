@@ -1,0 +1,40 @@
+@switch (phase()) {
+  @case (SwitchPhase.Activity) {
+    <!-- The same list as the device choice: picking an activity opens the browser's port list -->
+    <div celioPickList class="pick-list panel-box mt-2 mb-4 flex w-fit flex-col py-1.5">
+      @for (option of activities; track option.activity) {
+        <button
+          type="button"
+          class="pick-item font-Gen3 text-2xl focus-visible:outline-none"
+          [class.is-cursor]="cursor() === option.activity"
+          (mouseenter)="cursor.set(option.activity)"
+          (focus)="cursor.set(option.activity)"
+          (click)="choose(option.activity)">
+          {{ option.label }}
+        </button>
+      }
+    </div>
+  }
+  @case (SwitchPhase.Connecting) {
+    <!-- The text box says what happens while the board answers -->
+    <div class="flex-1"></div>
+  }
+  @case (SwitchPhase.Connected) {
+    <!-- Like the GBA wizard: PC and Switch linked by a cable, with the Disconnect button in the middle of it.
+         It scales down to fit the panel: see .link-picture in styles.css -->
+    <div class="link-picture">
+      <div>
+        <img src="assets/PC.png" alt="PC" class="link-pc image-pixelated" />
+        <div class="link-cable"></div>
+        <button type="button" class="btn btn-dash btn-error shrink-0 text-2xl" (click)="disconnect()">Disconnect</button>
+        <div class="link-cable"></div>
+        <div class="panel-box flex shrink-0 flex-col items-center px-4 py-2 text-center">
+          <span class="font-Gen3 text-2xl">Nintendo Switch</span>
+          @if (room(); as room) {
+            <span class="font-Gen3 text-xl opacity-70">{{ room }}</span>
+          }
+        </div>
+      </div>
+    </div>
+  }
+}

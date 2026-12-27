@@ -143,6 +143,11 @@ export class ReverseTranslator {
   private exchangeDue = false;
   /** the other GBA's first LinkPlayer, before the Switch's */
   private parentEarly: Uint8Array | null = null;
+  /**
+   * The other GBA sends its LinkPlayer only after this side's, which a GBA never does (it sends its own with
+   * its 0x2222) but the page's simulated partner does: the Switch's exchange then starts without it.
+   */
+  private parentWaits = false;
   /** leader frame of the Switch's last whole block */
   private switchBlockAt = -Infinity;
   /** leader frame the request in this.pull went out, 0 not yet */
@@ -250,9 +255,11 @@ export class ReverseTranslator {
   }
 
   private maybeStartExchange(): void {
-    if (!this.exchangeDue || !(this.parentEarly || this.parentLP)) return;
+    if (!this.exchangeDue || !(this.parentEarly || this.parentLP || this.parentWaits)) return;
     this.exchangeDue = false;
-    this.log('the other GBA\'s player is here: exchanging players with the Switch');
+    this.log(this.parentEarly || this.parentLP
+      ? 'the other GBA\'s player is here: exchanging players with the Switch'
+      : 'the other GBA waits for this side\'s player: exchanging players with the Switch first');
     this.leader.playerIds();
     this.pull = 0;
     this.leader.request(0);
@@ -297,6 +304,8 @@ export class ReverseTranslator {
         this.parentEarly = null;
         this.parentBlock(early);
       }
+      // A parent waiting for this side's LinkPlayer gets it now, and answers with its own for the Switch
+      if (this.parentWaits && this.lpPending) this.sendOwnLP();
       this.maybeLeaderLP();
       return;
     }
@@ -611,6 +620,7 @@ export class ReverseTranslator {
     this.cq = [];
     this.live = false;
     this.keysToParent = false;
+    this.parentWaits = false;
   }
 
   gameCommand(words: Words): void {
@@ -744,7 +754,14 @@ export class ReverseTranslator {
 
   /** The next command for the parent, or null for none this packet. */
   nextCommand(): Words | null {
-    if (this.lpPending && ++this.lpWait >= Math.round(LP_WAIT_MS / this.packetMs)) this.sendOwnLP();
+    if (this.lpPending && ++this.lpWait >= Math.round(LP_WAIT_MS / this.packetMs)) {
+      if (this.switchLP) this.sendOwnLP();
+      else if (!this.parentWaits) {
+        // No LinkPlayer came with the 0x2222: the Switch's player goes first, then the other GBA's comes
+        this.parentWaits = true;
+        this.maybeStartExchange();
+      }
+    }
     const queued = this.cq.shift();
     if (queued) return queued;
     if (!this.keysToParent) return null;
