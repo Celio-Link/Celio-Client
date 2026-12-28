@@ -3,7 +3,10 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
-RUN npm run build -- --base-href=/
+# The Angular build configuration: staging unless the deploy sets another, e.g. BUILD_CONFIGURATION=production.
+# Railway passes a service variable of the same name in as this build argument.
+ARG BUILD_CONFIGURATION=staging
+RUN npm run build -- --configuration=$BUILD_CONFIGURATION --base-href=/
 
 FROM caddy:2-alpine
 COPY --from=build /app/dist/linkClientNext/browser /srv
