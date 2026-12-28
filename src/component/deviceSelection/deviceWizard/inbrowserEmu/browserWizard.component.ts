@@ -1,17 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, OnInit, output, signal, untracked } from '@angular/core';
 import { AbstractDeviceWizard } from '../deviceWizard.abstract';
-import { LinkDeviceUtils } from '../../../../../shared/linkDeviceUtils';
-import { EmulatorComponent } from '../../../../emulator/emulator.component';
-import { EmulatorService } from '../../../../../services/emulator.service';
-import { EmulatorPlayer } from '../../../../../services/emulator/emulatorPlayer';
-import {ToastService, ToastType} from '../../../../../services/toast.service';
-import { GameSeries } from '../../../../../emulator/emulatorGame';
-import {StatusEmitter} from '../../../../../shared/linkExchange/statusEmitter/statusEmitter';
-import {DeviceType, LinkDeviceService} from '../../../../../services/linkdevice.service';
-import {LinkDeviceConnection} from '../../../../../services/linkDevice/linkDeviceConnection';
+import { LinkDeviceUtils } from '../../../../shared/linkDeviceUtils';
+import { EmulatorComponent } from '../../../emulator/emulator.component';
+import { EmulatorService } from '../../../../services/emulator.service';
+import { EmulatorPlayer } from '../../../../services/emulator/emulatorPlayer';
+import {ToastService, ToastType} from '../../../../services/toast.service';
+import { GameSeries } from '../../../../emulator/emulatorGame';
+import {StatusEmitter} from '../../../../shared/linkExchange/statusEmitter/statusEmitter';
+import {DeviceType, LinkDeviceService} from '../../../../services/linkdevice.service';
+import {LinkDeviceConnection} from '../../../../services/linkDevice/linkDeviceConnection';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {take} from 'rxjs';
-import {TextBoxMessage} from '../../../../textBox/textBox.component';
+import {TextBoxMessage} from '../../../textBox/textBox.component';
 
 // 'loading': the emulator itself, 'pick': choose a game, 'linking': enabling link mode, 'connected': ready
 enum BrowserPhase {

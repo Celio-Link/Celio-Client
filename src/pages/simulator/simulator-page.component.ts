@@ -1,6 +1,6 @@
 import {ChangeDetectionStrategy, Component, inject, viewChild} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { DeviceSelectionComponent } from '../../component/panel/deviceSelection/deviceSelection.component';
+import { DeviceSelectionComponent } from '../../component/deviceSelection/deviceSelection.component';
 import { PartyPanelComponent } from './party-panel.component';
 import { SimulatorController } from './simulator.controller';
 

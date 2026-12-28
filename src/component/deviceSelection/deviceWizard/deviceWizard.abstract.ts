@@ -1,6 +1,6 @@
 import { OutputRef } from "@angular/core";
-import {StatusEmitter} from '../../../../shared/linkExchange/statusEmitter/statusEmitter';
-import {TextBoxMessage} from '../../../textBox/textBox.component';
+import {StatusEmitter} from '../../../shared/linkExchange/statusEmitter/statusEmitter';
+import {TextBoxMessage} from '../../textBox/textBox.component';
 
 export abstract class AbstractDeviceWizard {
   abstract readonly message: OutputRef<TextBoxMessage>;

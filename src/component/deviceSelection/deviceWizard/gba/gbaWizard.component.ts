@@ -1,12 +1,12 @@
 import {ChangeDetectionStrategy, Component, DestroyRef, inject, input, OnInit, output, signal} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractDeviceWizard } from '../deviceWizard.abstract';
-import {ConnectResult, DeviceType, LinkDeviceService} from '../../../../../services/linkdevice.service';
-import {LinkDeviceConnection} from '../../../../../services/linkDevice/linkDeviceConnection';
-import {StatusEmitter} from '../../../../../shared/linkExchange/statusEmitter/statusEmitter';
-import { LinkDeviceUtils } from '../../../../../shared/linkDeviceUtils';
-import {ToastService, ToastType} from '../../../../../services/toast.service';
-import {TextBoxMessage} from '../../../../textBox/textBox.component';
+import {ConnectResult, DeviceType, LinkDeviceService} from '../../../../services/linkdevice.service';
+import {LinkDeviceConnection} from '../../../../services/linkDevice/linkDeviceConnection';
+import {StatusEmitter} from '../../../../shared/linkExchange/statusEmitter/statusEmitter';
+import { LinkDeviceUtils } from '../../../../shared/linkDeviceUtils';
+import {ToastService, ToastType} from '../../../../services/toast.service';
+import {TextBoxMessage} from '../../../textBox/textBox.component';
 
 
 @Component({

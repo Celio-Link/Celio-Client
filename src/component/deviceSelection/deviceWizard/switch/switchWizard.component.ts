@@ -2,14 +2,14 @@ import {ChangeDetectionStrategy, Component, DestroyRef, inject, input, OnInit, o
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {filter, firstValueFrom, take, timeout} from 'rxjs';
 import { AbstractDeviceWizard } from '../deviceWizard.abstract';
-import {ConnectResult, DeviceType, LinkDeviceService} from '../../../../../services/linkdevice.service';
-import {BoardOpenError, ROOM_NAMES, SwitchLinkDevice, SwitchRole} from '../../../../../services/linkDevice/switch.linkDevice';
-import {Activity} from '../../../../../services/linkDevice/switch/translator';
-import {StatusEmitter} from '../../../../../shared/linkExchange/statusEmitter/statusEmitter';
-import {LinkDeviceUtils} from '../../../../../shared/linkDeviceUtils';
-import {ToastService, ToastType} from '../../../../../services/toast.service';
-import {PickListDirective} from '../../../../pickList/pickList.directive';
-import {TextBoxMessage} from '../../../../textBox/textBox.component';
+import {ConnectResult, DeviceType, LinkDeviceService} from '../../../../services/linkdevice.service';
+import {BoardOpenError, ROOM_NAMES, SwitchLinkDevice, SwitchRole} from '../../../../services/linkDevice/switch.linkDevice';
+import {Activity} from '../../../../services/linkDevice/switch/translator';
+import {StatusEmitter} from '../../../../shared/linkExchange/statusEmitter/statusEmitter';
+import {LinkDeviceUtils} from '../../../../shared/linkDeviceUtils';
+import {ToastService, ToastType} from '../../../../services/toast.service';
+import {PickListDirective} from '../../../pickList/pickList.directive';
+import {TextBoxMessage} from '../../../textBox/textBox.component';
 
 // 'activity': choose what to do, 'connecting': the port is chosen and the board answers, 'connected': the board is ours
 enum SwitchPhase {

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { TileArrangement, TiledLayoutComponent } from '../../layout/tiled-layout.component';
 import { OnlinePanelComponent } from './online-panel.component';
 import { OnlinePlayerPanelComponent } from './online-player-panel.component';
-import { DeviceSelectionComponent } from '../../component/panel/deviceSelection/deviceSelection.component';
+import { DeviceSelectionComponent } from '../../component/deviceSelection/deviceSelection.component';
 import { OnlineController } from './online.controller';
 
 @Component({

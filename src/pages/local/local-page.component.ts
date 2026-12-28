@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { DeviceSelectionComponent } from '../../component/panel/deviceSelection/deviceSelection.component';
+import { DeviceSelectionComponent } from '../../component/deviceSelection/deviceSelection.component';
 import { LocalPanelComponent } from './local-panel.component';
 import { LocalController } from './local.controller';
 

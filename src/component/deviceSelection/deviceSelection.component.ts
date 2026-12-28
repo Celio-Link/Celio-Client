@@ -17,11 +17,11 @@ import { AbstractDeviceWizard } from './deviceWizard/deviceWizard.abstract';
 import { MgbaWizardComponent } from './deviceWizard/mGBA/mgbaWizard.component';
 import { BrowserWizardComponent } from './deviceWizard/inbrowserEmu/browserWizard.component';
 import { SwitchWizardComponent } from './deviceWizard/switch/switchWizard.component';
-import { TextBoxComponent, TextBoxMessage } from '../../textBox/textBox.component';
-import { TileFrameComponent } from '../../../layout/tile-frame.component';
-import { PickListDirective } from '../../pickList/pickList.directive';
-import {DeviceType, LinkDeviceService} from '../../../services/linkdevice.service';
-import {StatusEmitter} from '../../../shared/linkExchange/statusEmitter/statusEmitter';
+import { TextBoxComponent, TextBoxMessage } from '../textBox/textBox.component';
+import { TileFrameComponent } from '../../layout/tile-frame.component';
+import { PickListDirective } from '../pickList/pickList.directive';
+import {DeviceType, LinkDeviceService} from '../../services/linkdevice.service';
+import {StatusEmitter} from '../../shared/linkExchange/statusEmitter/statusEmitter';
 
 const DEFAULT_MESSAGE: TextBoxMessage = { text: 'How do you want to connect?', waiting: false, arrow: true};
 
