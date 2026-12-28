@@ -1,11 +1,12 @@
 import {ChangeDetectionStrategy, Component, DestroyRef, inject, input, OnInit, output, signal} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { AbstractDeviceWizard, WizardMessage } from '../deviceWizard.abstract';
+import { AbstractDeviceWizard } from '../deviceWizard.abstract';
 import {ConnectResult, DeviceType, LinkDeviceService} from '../../../../../services/linkdevice.service';
 import {LinkDeviceConnection} from '../../../../../services/linkDevice/linkDeviceConnection';
 import {StatusEmitter} from '../../../../../shared/linkExchange/statusEmitter/statusEmitter';
 import { LinkDeviceUtils } from '../../../../../shared/linkDeviceUtils';
 import {ToastService, ToastType} from '../../../../../services/toast.service';
+import {TextBoxMessage} from '../../../../textBox/textBox.component';
 
 
 @Component({
@@ -19,7 +20,7 @@ export class GbaWizardComponent implements AbstractDeviceWizard, OnInit {
 
   readonly player = input(0);
 
-  readonly message = output<WizardMessage>();
+  readonly message = output<TextBoxMessage>();
   readonly deviceReady = output<StatusEmitter>();
   readonly cancel = output<void>();
   readonly disconnected = output<void>();

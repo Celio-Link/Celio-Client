@@ -13,13 +13,12 @@ import {
 const REDUCED_MOTION =
   typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/**
- * Bordered game text box. Types its text out char by char, like the dialog boxes in the games.
- * Typing starts again when the text changes or the box is shown again (e.g. its step becomes active).
- * Always two lines high; text that doesn't fit ends in an ellipsis.
- *
- * Usage: <celio-text-box class="mt-auto" [text]="message()" [waiting]="true" [arrow]="true" />
- */
+export interface TextBoxMessage {
+  text: string;
+  waiting?: boolean; // show dots
+  arrow?: boolean; // show arrow
+}
+
 @Component({
   selector: 'celio-text-box',
   changeDetection: ChangeDetectionStrategy.OnPush,

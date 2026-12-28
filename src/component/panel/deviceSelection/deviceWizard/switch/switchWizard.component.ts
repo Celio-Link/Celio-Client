@@ -1,7 +1,7 @@
 import {ChangeDetectionStrategy, Component, DestroyRef, inject, input, OnInit, output, signal} from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {filter, firstValueFrom, take, timeout} from 'rxjs';
-import {AbstractDeviceWizard, WizardMessage} from '../deviceWizard.abstract';
+import { AbstractDeviceWizard } from '../deviceWizard.abstract';
 import {ConnectResult, DeviceType, LinkDeviceService} from '../../../../../services/linkdevice.service';
 import {BoardOpenError, ROOM_NAMES, SwitchLinkDevice, SwitchRole} from '../../../../../services/linkDevice/switch.linkDevice';
 import {Activity} from '../../../../../services/linkDevice/switch/translator';
@@ -9,6 +9,7 @@ import {StatusEmitter} from '../../../../../shared/linkExchange/statusEmitter/st
 import {LinkDeviceUtils} from '../../../../../shared/linkDeviceUtils';
 import {ToastService, ToastType} from '../../../../../services/toast.service';
 import {PickListDirective} from '../../../../pickList/pickList.directive';
+import {TextBoxMessage} from '../../../../textBox/textBox.component';
 
 // 'activity': choose what to do, 'connecting': the port is chosen and the board answers, 'connected': the board is ours
 enum SwitchPhase {
@@ -38,11 +39,6 @@ const ACTIVITIES: ActivityOption[] = [
   { activity: Activity.BattleDouble, label: 'Double battle' },
 ];
 
-/**
- * Connects a Nintendo Switch through the GB-Link ESP32 LDN board. The activity is asked for first, whichever
- * role the Switch gets: as the parent the Switch leads a group the page joins, as the child it joins the page's
- * group, and in both a Switch or a game in another room ends the link. Picking it opens the browser's port list.
- */
 @Component({
   selector: 'celio-switch-wizard',
   imports: [PickListDirective],
@@ -52,7 +48,7 @@ const ACTIVITIES: ActivityOption[] = [
 })
 export class SwitchWizardComponent implements AbstractDeviceWizard, OnInit {
   readonly player = input(0);
-  readonly message = output<WizardMessage>();
+  readonly message = output<TextBoxMessage>();
   readonly deviceReady = output<StatusEmitter>();
   readonly cancel = output<void>();
   readonly disconnected = output<void>();
@@ -95,7 +91,7 @@ export class SwitchWizardComponent implements AbstractDeviceWizard, OnInit {
       // The board stayed connected: it keeps the activity it was connected for
       this.onConnected(connection);
     } else {
-      this.message.emit({ text: 'What do you want to do with the Switch?', arrow: true });
+      this.message.emit({ text: 'Which mode would you like to enter?', arrow: true });
     }
   }
 
@@ -103,7 +99,7 @@ export class SwitchWizardComponent implements AbstractDeviceWizard, OnInit {
   protected choose(activity: Activity): void {
     if (this.phase() !== SwitchPhase.Activity) return;
     this.phase.set(SwitchPhase.Connecting);
-    this.message.emit({ text: 'Connecting to the board', waiting: true });
+    this.message.emit({ text: 'Plug in your ESP-LDN-Bridge and select it from the list.', arrow: true });
 
     this.linkDeviceService.connect(this.player(), DeviceType.Switch, activity)
       .then(result => {
@@ -226,20 +222,20 @@ export class SwitchWizardComponent implements AbstractDeviceWizard, OnInit {
 
   private backToActivity(): void {
     this.phase.set(SwitchPhase.Activity);
-    this.message.emit({ text: 'What do you want to do with the Switch?', arrow: true });
+    this.message.emit({ text: 'Which mode would you like to enter?', arrow: true });
   }
 }
 
-function progressMessage(connection: SwitchLinkDevice): WizardMessage {
+function progressMessage(connection: SwitchLinkDevice): TextBoxMessage {
   const room = ROOM_NAMES[connection.activity];
   if (connection.sectionOpen) return { text: 'Linked with the Switch.' };
   if (connection.switchReady) return { text: 'The Switch is ready for the other player.' };
   switch (connection.role) {
     case SwitchRole.Parent:
-      return { text: `Waiting for the Switch to open a group for the ${room}`, waiting: true };
+      return { text: `Waiting for the Switch to become the leader.`, waiting: true };
     case SwitchRole.Child:
-      return { text: `Waiting for the Switch to join this page's group for the ${room}`, waiting: true };
+      return { text: `Waiting for the Switch to join the group.`, waiting: true };
     default:
-      return { text: `Connected! The Switch links in the ${room}.` };
+      return { text: `Connected!` };
   }
 }

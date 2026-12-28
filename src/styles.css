@@ -393,8 +393,10 @@ celio-tile-frame[aria-disabled="true"] .animate-bob {
   color: currentColor;
 }
 
-.theme-toggle-icon > svg {
+.theme-toggle-icon > img {
   grid-area: 1 / 1;
+  /* Pixel art: stays sharp while it turns and shrinks */
+  image-rendering: pixelated;
   transition: opacity 0.35s ease, transform 0.35s ease;
 }
 

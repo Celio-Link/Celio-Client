@@ -60,6 +60,20 @@ const PUMP_MS = 8;
 const CLOSE_SETTLE_MS = 300;
 /** ... and at most this long, should the leader's queue not empty. */
 const CLOSE_SEND_MS = 1000;
+/**
+ * In seat 0 the link-up is reported this long after StartHandshake. A GB-Link reports it only once its GBA answered
+ * the handshake, frames later, and the other players' devices count on that: they follow the handshake their games
+ * send, and a ConnectLink right after StartHandshake comes before their game started it.
+ */
+const PARENT_CONNECT_MS = 1000;
+/** How long the other GBA's game has to close a link-up it refused the Switch from, before the page ends it. */
+const REFUSAL_CLOSE_MS = 5000;
+/**
+ * While the page holds the adapter port, the board joins or hosts a room only while the page has written to it in
+ * the last 10 s. Between link-ups the page sends nothing, e.g. while it waits for the Switch's group: polling the
+ * board's state keeps it looking, as the board's own page does.
+ */
+const KEEP_ALIVE_MS = 5000;
 // An adapter shows a GBA these statuses as the end of a section when they lead a command.
 const CLOSING_STATUSES = new Set([0xff02, 0xff06, 0xff07]);
 
@@ -180,14 +194,19 @@ export class SwitchLinkDevice extends LinkDeviceBase {
   private sectionUp = false;
   /** reported our GBA ready, awaiting StartHandshake */
   private waiting = false;
-  /** a child: the handshake started, awaiting seat 0's link */
+  /** the handshake started: a child awaits seat 0's link, seat 0 its connectTimer */
   private handshake = false;
   /** the link ended for good (EXIT_ROOM) */
   private closed = false;
   /** the other GBA left the link: the Switch's close is going out, from closeSince */
   private closing = false;
   private closeSince = 0;
+  /** the other GBA's game refused the Switch, from refusedAt: the link ends once its link-up closes */
+  private refused = false;
+  private refusedAt = 0;
   private readyAfter = 0;
+  /** seat 0: reports the link-up (PARENT_CONNECT_MS) */
+  private connectTimer: ReturnType<typeof setTimeout> | null = null;
   /** this section's windows not yet sent */
   private windows: Words[] = [];
   private cafeStreak = 0;
@@ -280,9 +299,16 @@ export class SwitchLinkDevice extends LinkDeviceBase {
         this.sentClose = this.gotClose = this.exitSeen = false;
         this.windows = [];
         this.cafeStreak = 0;
-        // Seat 0's game links at once; a child's once seat 0 has (ConnectLink).
-        if (this.seat === 0) this.up();
-        else this.handshake = true;
+        // Seat 0's game links after PARENT_CONNECT_MS; a child's once seat 0 has (ConnectLink).
+        this.handshake = true;
+        if (this.seat === 0) {
+          this.connectTimer = setTimeout(() => {
+            this.connectTimer = null;
+            if (!this.handshake) return;
+            this.handshake = false;
+            this.up();
+          }, PARENT_CONNECT_MS);
+        }
         return true;
       case CommandType.ConnectLink:
         if (this.seat === 0 || !this.handshake) return true;
@@ -612,11 +638,6 @@ export class SwitchLinkDevice extends LinkDeviceBase {
     return this.writer.write(bytes);
   }
 
-  /**
-   * Moves the adapter port and checks that it moved. The bridge prints its new state from its own task as the
-   * port moves, and the firmware's console output has no lock: the reply frame can be torn and dropped while
-   * the port did move. So a missing reply is checked by asking where the port is, and the move tried once more.
-   */
   private async setAdapterPort(where: AdapterPort): Promise<boolean> {
     const moved = `LDN_ADAPTER ${where}`;
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -661,12 +682,20 @@ export class SwitchLinkDevice extends LinkDeviceBase {
     this.state = OnlineState.AwaitPlayerSettings;
     this.closed = false;
     this.closing = false;
+    this.refused = false;
     this.readyAfter = 0;
     this.timers.push(setInterval(() => this.pump(), PUMP_MS));
-    this.statusSubject.next(LinkStatus.DeviceReady);
-    this.statusSubject.next(LinkStatus.AwaitPlayerSettings);
+    this.timers.push(setInterval(() => this.keepAlive(), KEEP_ALIVE_MS));
+    this.emitStatus(LinkStatus.DeviceReady);
+    this.emitStatus(LinkStatus.AwaitPlayerSettings);
     this.changed();
     return true;
+  }
+
+  /** Asks the board for its state, so it goes on looking for a room (KEEP_ALIVE_MS). */
+  private keepAlive(): void {
+    if (!this.attached) return;
+    this.command('LDN_BRIDGE_STATUS', 1500).catch(() => undefined);
   }
 
   /** Ends the online mode, as a Cancel does, and gives the board its adapter port back. */
@@ -675,6 +704,8 @@ export class SwitchLinkDevice extends LinkDeviceBase {
     this.state = OnlineState.Idle;
     for (const timer of this.timers) clearInterval(timer);
     this.timers = [];
+    if (this.connectTimer !== null) clearTimeout(this.connectTimer);
+    this.connectTimer = null;
     try {
       if (this.leader) this.leader.close();
       else if (this.translator instanceof CableTranslator && this.translator.joined) this.sendAdapter(toGbFrames(command(RfuType.Disconnect, 0)));
@@ -684,9 +715,9 @@ export class SwitchLinkDevice extends LinkDeviceBase {
     this.leader = null;
     this.game = null;
     this.seat = null;
-    this.sectionUp = this.waiting = this.handshake = this.closing = false;
+    this.sectionUp = this.waiting = this.handshake = this.closing = this.refused = false;
     this.windows = [];
-    this.statusSubject.next(LinkStatus.LinkClosed);
+    this.emitStatus(LinkStatus.LinkClosed);
     this.changed();
     await sleep(150);
     if (this.attached) await this.setAdapterPort(AdapterPort.Uart);
@@ -727,7 +758,10 @@ export class SwitchLinkDevice extends LinkDeviceBase {
       const translator = new ReverseTranslator({ leader, activity: this.activity, log, packetMs: WINDOW_MS });
       translator.onReady = () => this.changed();
       translator.onOtherChoice = (linkType) => this.fail(otherChoiceText(linkType, this.activity));
+      // The other GBA's game shows its own message and closes the link-up; the link then ends (endSection)
       translator.onRefused = (reason) => {
+        this.refused = reason !== null;
+        this.refusedAt = performance.now();
         if (reason) this.error(refusalText(reason));
         this.changed();
       };
@@ -762,7 +796,7 @@ export class SwitchLinkDevice extends LinkDeviceBase {
     if (this.state !== OnlineState.Running || !this.game || this.sectionUp || this.waiting || this.handshake || this.closed || this.closing) return;
     if (performance.now() < this.readyAfter || !this.game.ready()) return;
     this.waiting = true;
-    this.statusSubject.next(LinkStatus.HandshakeReceived);
+    this.emitStatus(LinkStatus.HandshakeReceived);
     this.log('ready for the other Game Boy Advance');
   }
 
@@ -770,7 +804,7 @@ export class SwitchLinkDevice extends LinkDeviceBase {
     this.since = performance.now();
     this.made = 0;
     this.sectionUp = true;
-    this.statusSubject.next(LinkStatus.LinkConnected);
+    this.emitStatus(LinkStatus.LinkConnected);
     this.log('the other Game Boy Advance\'s link is open');
     this.changed();
   }
@@ -798,6 +832,11 @@ export class SwitchLinkDevice extends LinkDeviceBase {
   /** Our game's windows at a parent GBA's pace, three to a packet. */
   private pump(): void {
     if (this.closing) { this.finishClose(); return; }
+    if (this.refused && this.sectionUp && performance.now() - this.refusedAt > REFUSAL_CLOSE_MS) {
+      this.log('the other Game Boy Advance didn\'t close the link-up it refused: ending the link');
+      this.endSection();
+      return;
+    }
     if (!this.sectionUp || !this.game) { this.maybeReady(); return; }
     const due = Math.floor((performance.now() - this.since) / WINDOW_MS) + AHEAD;
     while (this.made < due) {
@@ -840,19 +879,29 @@ export class SwitchLinkDevice extends LinkDeviceBase {
    */
   private checkClose(): boolean {
     if (!this.sectionUp || !this.sentClose || !this.gotClose) return false;
+    this.endSection();
+    return true;
+  }
+
+  /**
+   * Ends the section. After EXIT_ROOM, or a link-up the other GBA's game refused the Switch from, the link ends
+   * with it, as when the player leaves the room; otherwise the next section opens after the adapter's pause.
+   */
+  private endSection(): void {
     this.flush();
     this.sectionUp = false;
-    if (this.exitSeen) {
+    if (this.exitSeen || this.refused) {
       // LinkClosed waits for the Switch (finishClose): the client renews the session on it
       this.closing = true;
       this.closeSince = performance.now();
-      this.log('the other Game Boy Advance left the link: sending the Switch its close');
+      this.log(this.refused
+        ? 'the other Game Boy Advance refused the Switch: ending the link'
+        : 'the other Game Boy Advance left the link: sending the Switch its close');
     } else {
-      this.statusSubject.next(LinkStatus.LinkReconnecting);
+      this.emitStatus(LinkStatus.LinkReconnecting);
       this.readyAfter = performance.now() + REOPEN_MS;
     }
     this.changed();
-    return true;
   }
 
   /** The link is over once the Switch's close has gone out: the leader's queue is empty, after a few frames. */
@@ -863,8 +912,32 @@ export class SwitchLinkDevice extends LinkDeviceBase {
     this.closing = false;
     this.closed = true;
     this.log(sent ? 'the Switch has its close: the link is over' : 'the Switch\'s close didn\'t go out in time: the link is over');
-    this.statusSubject.next(LinkStatus.LinkClosed);
+    this.emitStatus(LinkStatus.LinkClosed);
     this.changed();
+  }
+
+  /**
+   * Statuses and packets go out after the current call returns, as a GB-Link's come back over USB: a client
+   * that commands several devices in one go (LocalLinkSession) reaches them all before any of them answers.
+   */
+  private emitStatus(status: LinkStatus): void {
+    this.post(() => this.statusSubject.next(status));
+  }
+
+  protected override emitData(bytes: Uint8Array): void {
+    this.post(() => super.emitData(bytes));
+  }
+
+  private outbox: (() => void)[] = [];
+
+  private post(send: () => void): void {
+    this.outbox.push(send);
+    if (this.outbox.length > 1) return;
+    queueMicrotask(() => {
+      const sends = this.outbox;
+      this.outbox = [];
+      for (const next of sends) next();
+    });
   }
 
   private changed(): void {

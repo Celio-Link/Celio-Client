@@ -1,13 +1,24 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { PkmnFile } from '../../shared/trade/pkmnFile';
+import { PkmnFile, StatSpread } from '../../shared/trade/pkmnFile';
 import { PARTY_SIZE } from './simulator.controller';
 
 const ICON_URL = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-vii/icons/';
 
+// The stats as the summary screen lists them
+const STAT_ROWS: readonly { key: keyof StatSpread; label: string }[] = [
+  { key: 'hp', label: 'HP' },
+  { key: 'attack', label: 'ATTACK' },
+  { key: 'defense', label: 'DEFENSE' },
+  { key: 'spAttack', label: 'SP. ATK' },
+  { key: 'spDefense', label: 'SP. DEF' },
+  { key: 'speed', label: 'SPEED' },
+];
+
 /**
  * One party of the FireRed / LeafGreen trade menu: the trainer's name on its tab and six slots.
  * Sized in --u, one pixel of the game's sprites, which the page sets. Content goes below the party.
+ * Hovering a Pokémon (or focusing it) shows its IVs and EVs.
  */
 @Component({
   selector: 'celio-trade-menu',
@@ -63,6 +74,14 @@ const ICON_URL = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprit
       </span>
       <img class="trade-icon" [src]="icon(pkmn)" alt="" (error)="hideIcon($event)" />
       <span class="sr-only">{{ pkmn.pokemonName }}, level {{ pkmn.level }}</span>
+      @let ivs = pkmn.ivs;
+      @let evs = pkmn.evs;
+      <span class="trade-stats" role="tooltip">
+        <span></span><span class="trade-stats-head">IV</span><span class="trade-stats-head">EV</span>
+        @for (row of statRows; track row.key) {
+          <span>{{ row.label }}</span><span>{{ ivs[row.key] }}</span><span>{{ evs[row.key] }}</span>
+        }
+      </span>
     </ng-template>
   `,
 })
@@ -80,6 +99,8 @@ export class TradeMenuComponent {
 
   readonly select = output<number>();
   readonly add = output<void>();
+
+  protected readonly statRows = STAT_ROWS;
 
   // Six slots, the empty ones null
   protected readonly slots = computed<(PkmnFile | null)[]>(() =>

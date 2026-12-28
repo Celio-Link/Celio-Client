@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, OnInit, output, signal, untracked } from '@angular/core';
-import { AbstractDeviceWizard, WizardMessage } from '../deviceWizard.abstract';
+import { AbstractDeviceWizard } from '../deviceWizard.abstract';
 import { LinkDeviceUtils } from '../../../../../shared/linkDeviceUtils';
 import { EmulatorComponent } from '../../../../emulator/emulator.component';
 import { EmulatorService } from '../../../../../services/emulator.service';
@@ -11,6 +11,7 @@ import {DeviceType, LinkDeviceService} from '../../../../../services/linkdevice.
 import {LinkDeviceConnection} from '../../../../../services/linkDevice/linkDeviceConnection';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {take} from 'rxjs';
+import {TextBoxMessage} from '../../../../textBox/textBox.component';
 
 // 'loading': the emulator itself, 'pick': choose a game, 'linking': enabling link mode, 'connected': ready
 enum BrowserPhase {
@@ -42,7 +43,7 @@ const EXTENSIONS: Record<DropTarget, RegExp> = { [DropTarget.Rom]: /\.gba$/i, [D
 export class BrowserWizardComponent implements AbstractDeviceWizard, OnInit {
   /** Whose emulator plays: 0 for Player 1, the only one outside the Local page. */
   readonly player = input(0);
-  readonly message = output<WizardMessage>();
+  readonly message = output<TextBoxMessage>();
   readonly deviceReady = output<StatusEmitter>();
   readonly cancel = output<void>();
   readonly disconnected = output<void>();
@@ -133,7 +134,7 @@ export class BrowserWizardComponent implements AbstractDeviceWizard, OnInit {
     if (this.destroyed) return;
     this.phase.set(BrowserPhase.Pick);
     if (!this.emulatorService.game()) {
-      this.message.emit({ text: 'Choose your game and its save.', arrow: true });
+      this.message.emit({ text: 'Choose your game and save file.', arrow: true });
     }
     else {
       this.connect()
@@ -279,6 +280,6 @@ export class BrowserWizardComponent implements AbstractDeviceWizard, OnInit {
     this.romId.set(null);
     this.save.set(null);
     this.phase.set(BrowserPhase.Pick);
-    this.message.emit({ text: 'Choose your game and its save.' });
+    this.message.emit({ text: 'Choose your game and save file.' });
   }
 }

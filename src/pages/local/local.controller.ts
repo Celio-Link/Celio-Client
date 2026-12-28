@@ -5,7 +5,7 @@ import { LinkDeviceUtils } from '../../shared/linkDeviceUtils';
 import {ToastService, ToastType} from '../../services/toast.service';
 import {StatusEmitter} from '../../shared/linkExchange/statusEmitter/statusEmitter';
 
-export const LOCAL_SEATS = 4;
+export const LOCAL_SEATS = 2;
 // A link needs at least two players
 const MIN_PLAYERS = 2;
 
@@ -18,7 +18,6 @@ export interface LocalSeat {
 // 'idle': no link, 'starting': link mode is being enabled on the devices, 'linked': the games can link
 export enum LocalLinkState {
   Idle = 'idle',
-  Starting = 'starting',
   Linked = 'linked',
 }
 
@@ -92,7 +91,6 @@ export class LocalController implements OnDestroy {
       this.toastService.show('Every game left the link', ToastType.Info);
       this.endLink();
     });
-    this.linkState.set(LocalLinkState.Starting);
     try {
       await Promise.all(devices.map((device) => LinkDeviceUtils.tryEnableLinkMode(device)));
       if (this.session === session) this.linkState.set(LocalLinkState.Linked);

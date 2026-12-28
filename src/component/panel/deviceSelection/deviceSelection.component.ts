@@ -13,17 +13,17 @@ import {
 import { NgClass } from '@angular/common';
 import { Subscription } from 'rxjs';
 import { GbaWizardComponent } from './deviceWizard/gba/gbaWizard.component';
-import {AbstractDeviceWizard, WizardMessage} from './deviceWizard/deviceWizard.abstract';
+import { AbstractDeviceWizard } from './deviceWizard/deviceWizard.abstract';
 import { MgbaWizardComponent } from './deviceWizard/mGBA/mgbaWizard.component';
 import { BrowserWizardComponent } from './deviceWizard/inbrowserEmu/browserWizard.component';
 import { SwitchWizardComponent } from './deviceWizard/switch/switchWizard.component';
-import { TextBoxComponent } from '../../textBox/textBox.component';
+import { TextBoxComponent, TextBoxMessage } from '../../textBox/textBox.component';
 import { TileFrameComponent } from '../../../layout/tile-frame.component';
 import { PickListDirective } from '../../pickList/pickList.directive';
 import {DeviceType, LinkDeviceService} from '../../../services/linkdevice.service';
 import {StatusEmitter} from '../../../shared/linkExchange/statusEmitter/statusEmitter';
 
-const DEFAULT_MESSAGE: WizardMessage = { text: 'How do you want to connect?', waiting: false, arrow: true};
+const DEFAULT_MESSAGE: TextBoxMessage = { text: 'How do you want to connect?', waiting: false, arrow: true};
 
 interface DeviceOption {
   type: DeviceType;
@@ -82,7 +82,7 @@ export class DeviceSelectionComponent implements OnInit{
   protected onDeviceReady(device: StatusEmitter): void {
     this.stopDeviceMessages();
     this.ready.set(true);
-    this.messageSubscription = device.message$().subscribe((outMessage: WizardMessage) => this.message.set(outMessage));
+    this.messageSubscription = device.message$().subscribe((outMessage: TextBoxMessage) => this.message.set(outMessage));
     this.emitStatusEmitter.emit(device);
   }
 

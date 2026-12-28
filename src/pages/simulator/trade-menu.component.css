@@ -158,3 +158,43 @@ div.trade-slot {
   color: var(--cream);
   text-shadow: var(--u) var(--u) 0 #606070;
 }
+
+/* A Pokémon's IVs and EVs, under its slot once it has been hovered or focused for a second, in the game's cream and navy */
+.trade-stats {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  z-index: 10;
+  display: grid;
+  visibility: hidden;
+  grid-template-columns: auto auto auto;
+  column-gap: calc(var(--u) * 6);
+  translate: -50% var(--u);
+  padding: calc(var(--u) * 3) calc(var(--u) * 5);
+  border: var(--u) solid var(--navy);
+  border-radius: calc(var(--u) * 3);
+  background: var(--cream);
+  color: #404040;
+  font-size: calc(var(--u) * 10);
+  line-height: calc(var(--u) * 11);
+  text-align: right;
+  white-space: nowrap;
+  text-shadow: none;
+  pointer-events: none;
+}
+
+/* The stat's name on the left, the values right-aligned */
+.trade-stats > :nth-child(3n + 1) {
+  text-align: left;
+}
+
+.trade-stats-head {
+  color: var(--navy);
+}
+
+.trade-slot:hover .trade-stats,
+.trade-slot:focus-visible .trade-stats {
+  visibility: visible;
+  /* Shows after a second; leaving the slot hides it at once, as the reset has no delay */
+  transition: visibility 0s 1s;
+}

@@ -2,13 +2,13 @@ import {Subscription} from 'rxjs';
 import {Command, DataArray, LinkStatus} from '../common';
 import {LinkDeviceConnection} from '../../../services/linkDevice/linkDeviceConnection';
 import {Observable, ReplaySubject, Subject} from 'rxjs';
-import {WizardMessage} from '../../../component/panel/deviceSelection/deviceWizard/deviceWizard.abstract';
+import {TextBoxMessage} from '../../../component/textBox/textBox.component';
 
 export class StatusEmitter {
 
   protected readonly statusSubject = new ReplaySubject<LinkStatus>(1);
   protected readonly dataSubject = new Subject<DataArray>();
-  protected readonly message = new Subject<WizardMessage>();
+  protected readonly message = new Subject<TextBoxMessage>();
 
   public data$(): Observable<DataArray> {
     return this.dataSubject.asObservable();
@@ -18,7 +18,7 @@ export class StatusEmitter {
     return this.statusSubject.asObservable();
   }
 
-  public message$(): Observable<WizardMessage> {
+  public message$(): Observable<TextBoxMessage> {
     return this.message.asObservable();
   }
 

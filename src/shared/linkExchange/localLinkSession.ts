@@ -46,7 +46,6 @@ export class LocalLinkSession {
   private onStatus(seat: number, status: LinkStatus): void {
     switch (status) {
       case LinkStatus.AwaitPlayerSettings:
-        // The seat joins this link
         this.statuses[seat] = status;
         this.devices[seat].receiveCommand(new PlayerSettingsCommand(this.devices.length, seat));
         break;

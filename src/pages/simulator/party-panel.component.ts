@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { TileFrameComponent } from '../../layout/tile-frame.component';
-import { TextBoxComponent } from '../../component/textBox/textBox.component';
-import { WizardMessage } from '../../component/panel/deviceSelection/deviceWizard/deviceWizard.abstract';
+import { TextBoxComponent, TextBoxMessage } from '../../component/textBox/textBox.component';
 import { TradeMenuComponent } from './trade-menu.component';
 import { PARTY_SIZE, SimulatorController, SimulatorStep } from './simulator.controller';
 import { TradePhase } from '../../shared/trade/cableTrade';
@@ -62,7 +61,7 @@ export class PartyPanelComponent {
   protected readonly full = computed(() => this.controller.party().length >= PARTY_SIZE);
   protected readonly linked = computed(() => this.controller.step() === SimulatorStep.Linked);
 
-  protected readonly message = computed<WizardMessage>(() => {
+  protected readonly message = computed<TextBoxMessage>(() => {
     const empty = !this.controller.party().length;
     switch (this.controller.step()) {
       case SimulatorStep.Connect:

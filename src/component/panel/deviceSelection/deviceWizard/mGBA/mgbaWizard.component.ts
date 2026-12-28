@@ -9,13 +9,14 @@ import {
   output,
   signal
 } from '@angular/core';
-import { AbstractDeviceWizard, WizardMessage } from '../deviceWizard.abstract';
+import { AbstractDeviceWizard } from '../deviceWizard.abstract';
 import {ToastService, ToastType} from '../../../../../services/toast.service';
 import {LinkDeviceConnection} from '../../../../../services/linkDevice/linkDeviceConnection';
 import {ConnectResult, DeviceType, LinkDeviceService} from '../../../../../services/linkdevice.service';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {StatusEmitter} from '../../../../../shared/linkExchange/statusEmitter/statusEmitter';
 import {LinkDeviceUtils} from '../../../../../shared/linkDeviceUtils';
+import {TextBoxMessage} from '../../../../textBox/textBox.component';
 
 const SCRIPT_RELEASES_URL = 'https://github.com/Exormeter/mGBA_celio_edition/releases/';
 
@@ -40,7 +41,7 @@ export class MgbaWizardComponent implements AbstractDeviceWizard, OnInit, OnDest
 
   private destroyRef = inject(DestroyRef);
   readonly player = input(0);
-  readonly message = output<WizardMessage>();
+  readonly message = output<TextBoxMessage>();
   readonly deviceReady = output<StatusEmitter>();
   readonly cancel = output<void>();
   readonly disconnected = output<void>();

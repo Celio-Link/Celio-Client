@@ -4,6 +4,19 @@ const BOX_SIZE = 80;
 const PARTY_SIZE = 100;
 const MAIL_INDEX = 85;
 const NO_MAIL = 0xFF;
+// The misc substructure's IV word and the EV substructure, in the decrypted buffer's order (growth, attacks, EVs, misc)
+const IV_WORD = 72;
+const EV_OFFSET = 56;
+
+/** One value for each stat, e.g. the IVs or the EVs. */
+export interface StatSpread {
+  hp: number;
+  attack: number;
+  defense: number;
+  speed: number;
+  spAttack: number;
+  spDefense: number;
+}
 
 export class PkmnFile {
 
@@ -419,6 +432,19 @@ export class PkmnFile {
 
   get isEgg(): boolean {
     return (this.decryptedBuffer[19] & 0x04) !== 0;
+  }
+
+  /** The individual values, 0–31 each: five bits apiece, in the order HP, Attack, Defense, Speed, Sp. Atk, Sp. Def. */
+  get ivs(): StatSpread {
+    const word = readU32(this.decryptedBuffer, IV_WORD);
+    const iv = (i: number) => (word >>> (5 * i)) & 0x1F;
+    return { hp: iv(0), attack: iv(1), defense: iv(2), speed: iv(3), spAttack: iv(4), spDefense: iv(5) };
+  }
+
+  /** The effort values, 0–255 each, in the same order as the IVs. */
+  get evs(): StatSpread {
+    const ev = (i: number) => this.decryptedBuffer[EV_OFFSET + i];
+    return { hp: ev(0), attack: ev(1), defense: ev(2), speed: ev(3), spAttack: ev(4), spDefense: ev(5) };
   }
 
   private constructor(readonly decryptedBuffer: Uint8Array, readonly encryptedBuffer: Uint8Array, readonly name: string) {
