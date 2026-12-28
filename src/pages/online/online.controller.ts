@@ -81,12 +81,14 @@ export class OnlineController implements OnDestroy {
   createSession(players: number): void {
     if (players > MAX_PLAYERS) players = MAX_PLAYERS;
     if (players < MIN_PLAYERS) players = MIN_PLAYERS;
+    // A new session goes to the nearest server
     this.startSession(() => this.playerSessionService.createSession(players));
   }
 
   joinSession(id: string): void {
     if (!id) return;
-    this.startSession(() => this.playerSessionService.enterSession(id));
+    // Only the server that created the session knows it
+    this.startSession(() => this.playerSessionService.enterSession(id), id);
   }
 
   setLinkSession(linkSession: LinkExchangeSession) {
@@ -106,8 +108,13 @@ export class OnlineController implements OnDestroy {
     this.toastService.show('Session Id copied', ToastType.Info, 1800);
   }
 
-  private async startSession(sessionRequest: () => Promise<SessionState>): Promise<void> {
-    if (!(await this.socket.connect())) {
+  /** Connects to the server of the session to join, or without one to the nearest, then sends the request. */
+  private async startSession(sessionRequest: () => Promise<SessionState>, sessionId?: string): Promise<void> {
+    if (sessionId !== undefined && !this.socket.serverForSession(sessionId)) {
+      this.toastService.show('There is no session with this id', ToastType.Error, 4000);
+      return;
+    }
+    if (!(await this.socket.connect(sessionId))) {
       this.toastService.show('Could not connect to Server', ToastType.Error, 4000);
       console.error('Could not connect to Server');
       return;

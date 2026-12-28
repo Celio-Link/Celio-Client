@@ -117,7 +117,7 @@ export class WebsocketLinkDevice extends LinkDeviceBase {
   }
 
   private handleVersion(message: WsMessage) {
-    if (this.versionRequest && message.body as string == "0.3") {
+    if (this.versionRequest && message.body as string == "0.4") {
       clearTimeout(this.versionRequest.timeout);
       this.versionRequest.resolve(true);
       this.versionRequest = undefined;

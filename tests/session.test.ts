@@ -1,5 +1,6 @@
 import { test, expect } from "vitest";
-import { PlayerSessionService, ErrorType } from "../src/services/playersession.service.js";
+import { filter, firstValueFrom, map, take, timeout, toArray } from 'rxjs';
+import { PlayerSessionService, ErrorType, PlayerState } from "../src/services/playersession.service.js";
 import { SocketIOService } from "../src/services/socketIO.service";
 import { LinkStatus } from '../src/shared/linkExchange/common';
 import { v4 as uuidv4 } from 'uuid';
@@ -8,227 +9,140 @@ function delay(ms: number) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-test("Create Session", async () => {
-
+async function connectPlayer() {
   const websocketService = new SocketIOService();
   const playerSessionService = new PlayerSessionService(websocketService);
-
   await websocketService.connect();
+  return { websocketService, playerSessionService };
+}
 
-  let sessionInfo = await playerSessionService.createSession(2)
+// The next state the server reports for this slot
+function nextStateOf(playerSessionService: PlayerSessionService, slot: number, wait = 4000) {
+  return firstValueFrom(playerSessionService.playerUpdate$.pipe(
+    filter(update => update.slot === slot),
+    map(update => update.state),
+    timeout(wait)));
+}
 
-  expect(sessionInfo.full).toEqual(false);
+test("Create Session", async () => {
+  const { playerSessionService } = await connectPlayer();
+
+  const sessionInfo = await playerSessionService.createSession(2);
+
+  expect(sessionInfo.slot).toEqual(0);
+  expect(sessionInfo.currentPlayers).toEqual(1);
+  expect(sessionInfo.currentStates[0]).toEqual(PlayerState.Connected);
+  expect(sessionInfo.currentStates[1]).toEqual(PlayerState.WaitForPlayer);
 });
 
 test("Join Session", async () => {
+  const creator = await connectPlayer();
+  const sessionInfo = await creator.playerSessionService.createSession(2);
+  expect(sessionInfo.currentPlayers).toEqual(1);
 
-  const websocketService = new SocketIOService();
-  const playerSessionService = new PlayerSessionService(websocketService);
-  await websocketService.connect();
-  let sessionInfo = await playerSessionService.createSession(2);
+  const joiner = await connectPlayer();
+  const joinInfo = await joiner.playerSessionService.enterSession(sessionInfo.id);
 
-  expect(sessionInfo.full).toEqual(false);
-
-  const websocketServiceJoin = new SocketIOService();
-  const playerSessionServiceJoin = new PlayerSessionService(websocketServiceJoin);
-  await websocketServiceJoin.connect();
-  sessionInfo = await playerSessionServiceJoin.enterSession(sessionInfo.id);
-
-  expect(sessionInfo.full).toEqual(true);
+  expect(joinInfo.id).toEqual(sessionInfo.id);
+  expect(joinInfo.slot).toEqual(1);
+  expect(joinInfo.currentPlayers).toEqual(2);
+  expect(joinInfo.currentStates.slice(0, 2)).toEqual([PlayerState.Connected, PlayerState.Connected]);
 });
 
-test("Partner Join Event", () => new Promise<void>(async done => {
+test("Partner Join Event", async () => {
+  const creator = await connectPlayer();
+  const sessionInfo = await creator.playerSessionService.createSession(2);
 
-  const events: boolean[] = [];
+  // partyReady comes once the session is full
+  const partyReady = firstValueFrom(creator.playerSessionService.partnerEvents$.pipe(timeout(4000)));
 
-  const websocketService = new SocketIOService();
-  const playerSessionService = new PlayerSessionService(websocketService);
-  await websocketService.connect();
-  let sessionInfo = await playerSessionService.createSession(2);
+  const joiner = await connectPlayer();
+  expect((await joiner.playerSessionService.enterSession(sessionInfo.id)).currentPlayers).toEqual(2);
 
-  playerSessionService.partnerEvents$.subscribe(partnerConnected => {
-    events.push(partnerConnected);
-    if (events.length == 1) {
-      expect(events).toEqual([true]);
-      done();
-    }
-  })
+  await partyReady;
+});
 
-  expect(sessionInfo.full).toEqual(false);
+test("Partner Leave Event", async () => {
+  const creator = await connectPlayer();
+  const sessionInfo = await creator.playerSessionService.createSession(2);
 
-  const websocketServiceJoin = new SocketIOService();
-  const playerSessionServiceJoin = new PlayerSessionService(websocketServiceJoin);
-  await websocketServiceJoin.connect();
-  sessionInfo = await playerSessionServiceJoin.enterSession(sessionInfo.id);
+  const joiner = await connectPlayer();
+  const joinInfo = await joiner.playerSessionService.enterSession(sessionInfo.id);
 
-  expect(sessionInfo.full).toEqual(true);
-}));
+  const partnerState = nextStateOf(creator.playerSessionService, joinInfo.slot);
+  joiner.playerSessionService.leaveSession();
 
-test("Partner Leave Event", () => new Promise<void>(async done => {
+  expect(await partnerState).toEqual(PlayerState.Disconnected);
+});
 
-  const events: boolean[] = [];
+test("Partner Rejoin Session", async () => {
+  const creator = await connectPlayer();
+  const sessionInfo = await creator.playerSessionService.createSession(2);
+  const joiner = await connectPlayer();
 
-  const websocketService = new SocketIOService();
-  const playerSessionService = new PlayerSessionService(websocketService);
-  await websocketService.connect();
-  let sessionInfo = await playerSessionService.createSession(2);
+  // partyReady for each time the session is full, the leave in between
+  const partyReadyTwice = firstValueFrom(creator.playerSessionService.partnerEvents$.pipe(take(2), toArray(), timeout(4000)));
 
-  playerSessionService.partnerEvents$.subscribe(partnerConnected => {
-    events.push(partnerConnected);
-    if (events.length == 2) {
-      expect(events).toEqual([true, false]);
-      done();
-    }
-  })
+  const joinInfo = await joiner.playerSessionService.enterSession(sessionInfo.id);
+  expect(joinInfo.currentPlayers).toEqual(2);
 
-  expect(sessionInfo.full).toEqual(false);
+  const partnerLeft = nextStateOf(creator.playerSessionService, joinInfo.slot);
+  joiner.playerSessionService.leaveSession();
+  expect(await partnerLeft).toEqual(PlayerState.Disconnected);
 
-  const websocketServiceJoin = new SocketIOService();
-  const playerSessionServiceJoin = new PlayerSessionService(websocketServiceJoin);
-  await websocketServiceJoin.connect();
-  sessionInfo = await playerSessionServiceJoin.enterSession(sessionInfo.id);
+  // The freed slot is taken again
+  const rejoinInfo = await joiner.playerSessionService.enterSession(sessionInfo.id);
+  expect(rejoinInfo.slot).toEqual(joinInfo.slot);
+  expect(rejoinInfo.currentPlayers).toEqual(2);
 
-  playerSessionServiceJoin.leaveSession();
+  expect((await partyReadyTwice).length).toEqual(2);
+});
 
-  expect(sessionInfo.full).toEqual(true);
-}));
+test("Both Parties Leave", async () => {
+  const creator = await connectPlayer();
+  const sessionInfo = await creator.playerSessionService.createSession(2);
+  const joiner = await connectPlayer();
+  await joiner.playerSessionService.enterSession(sessionInfo.id);
 
-test("Partner Rejoin Session", () => new Promise<void>(async done => {
+  joiner.playerSessionService.leaveSession();
+  await delay(200);
+  creator.playerSessionService.leaveSession();
+  await delay(200);
 
-  const events: boolean[] = [];
+  // The empty session is gone
+  await expect(joiner.playerSessionService.enterSession(sessionInfo.id)).rejects.toEqual(ErrorType.NotFound);
+});
 
-  const websocketService = new SocketIOService();
-  const playerSessionService = new PlayerSessionService(websocketService);
-  await websocketService.connect();
-  let sessionInfo = await playerSessionService.createSession(2);
+test("Partner Disconnect Event", { timeout: 9000 }, async () => {
+  const creator = await connectPlayer();
+  const sessionInfo = await creator.playerSessionService.createSession(2);
+  const joiner = await connectPlayer();
+  const joinInfo = await joiner.playerSessionService.enterSession(sessionInfo.id);
 
-  const websocketServiceJoin = new SocketIOService();
-  const playerSessionServiceJoin = new PlayerSessionService(websocketServiceJoin);
-  await websocketServiceJoin.connect();
+  // The server waits 5 s for a reconnect before the partner counts as gone
+  const partnerState = nextStateOf(creator.playerSessionService, joinInfo.slot, 8000);
+  joiner.websocketService.disconnect();
 
-  playerSessionService.partnerEvents$.subscribe(partnerConnected => {
-    events.push(partnerConnected);
-
-    if (events.length === 3) {   // when we received everything we expected
-      expect(events).toEqual([true, false, true]);
-      done();
-    }
-  })
-
-  expect(sessionInfo.full).toEqual(false);
-
-  setTimeout(() => {
-    playerSessionServiceJoin.enterSession(sessionInfo.id).then(sessionInfo => {
-      expect(sessionInfo.full).toEqual(true);
-    });
-  }, 200)
-
-  setTimeout(() => {
-    playerSessionServiceJoin.leaveSession();
-  }, 400)
-
-  setTimeout(() => {
-    playerSessionServiceJoin.enterSession(sessionInfo.id).then(sessionInfo => {
-      expect(sessionInfo.full).toEqual(true);
-    });
-  }, 600)
-}));
-
-test("Both Parties Leave", () => new Promise<void>(async done => {
-
-  const events: boolean[] = [];
-
-  const websocketService = new SocketIOService();
-  const playerSessionService = new PlayerSessionService(websocketService);
-  await websocketService.connect();
-  let sessionInfo = await playerSessionService.createSession(2);
-
-  const websocketServiceJoin = new SocketIOService();
-  const playerSessionServiceJoin = new PlayerSessionService(websocketServiceJoin);
-  await websocketServiceJoin.connect();
-
-  playerSessionService.partnerEvents$.subscribe(partnerConnected => {
-    events.push(partnerConnected);
-
-    if (events.length === 2) {
-      expect(events).toEqual([true, false]);
-    }
-  })
-
-  setTimeout(() => {
-    playerSessionServiceJoin.enterSession(sessionInfo.id).then(sessionInfo => {
-      expect(sessionInfo.full).toEqual(true);
-    });
-  }, 200)
-
-  setTimeout(() => {
-    playerSessionServiceJoin.leaveSession();
-  }, 400)
-
-  setTimeout(() => {
-    playerSessionService.leaveSession();
-  }, 600)
-
-  setTimeout(() => {
-    playerSessionServiceJoin.enterSession(sessionInfo.id).then(sessionInfo => {
-    },(error: ErrorType) => {
-      expect(error).toEqual(ErrorType.NotFound)
-      done();
-    });
-  }, 800)
-}));
-
-test("Partner Disconnect Event", {timeout: 7000}, () => new Promise<void>(async done => {
-
-  const events: boolean[] = [];
-
-  const websocketService = new SocketIOService();
-  const playerSessionService = new PlayerSessionService(websocketService);
-  await websocketService.connect();
-  let sessionInfo = await playerSessionService.createSession(2);
-
-  playerSessionService.partnerEvents$.subscribe(partnerConnected => {
-    events.push(partnerConnected);
-    if (events.length == 2) {
-      expect(events).toEqual([true, false]);
-      done();
-    }
-  })
-
-  expect(sessionInfo.full).toEqual(false);
-
-  const websocketServiceJoin = new SocketIOService();
-  const playerSessionServiceJoin = new PlayerSessionService(websocketServiceJoin);
-  await websocketServiceJoin.connect();
-  sessionInfo = await playerSessionServiceJoin.enterSession(sessionInfo.id);
-
-  expect(sessionInfo.full).toEqual(true);
-
-  setTimeout(() => websocketServiceJoin.disconnect(), 500)
-
-
-}));
+  expect(await partnerState).toEqual(PlayerState.Disconnected);
+});
 
 test("Only the partner gets sessionClose when a player leaves a started session", async () => {
+  const creator = await connectPlayer();
+  const sessionInfo = await creator.playerSessionService.createSession(2);
 
-  const websocketService = new SocketIOService();
-  const playerSessionService = new PlayerSessionService(websocketService);
-  await websocketService.connect();
-  const sessionInfo = await playerSessionService.createSession(2);
-
-  const websocketServiceLeave = new SocketIOService();
-  const playerSessionServiceLeave = new PlayerSessionService(websocketServiceLeave);
-  await websocketServiceLeave.connect();
-  await playerSessionServiceLeave.enterSession(sessionInfo.id);
+  const leaver = await connectPlayer();
+  await leaver.playerSessionService.enterSession(sessionInfo.id);
 
   let partnerClosed = false;
   let leaverClosed = false;
-  playerSessionService.sessionClose$.subscribe(() => partnerClosed = true);
-  playerSessionServiceLeave.sessionClose$.subscribe(() => leaverClosed = true);
+  creator.playerSessionService.sessionClose$.subscribe(() => partnerClosed = true);
+  leaver.playerSessionService.sessionClose$.subscribe(() => leaverClosed = true);
 
-  // A status starts the session, so leaving now closes it for both
-  await websocketServiceLeave.emitWithRetry('deviceStatus', {uuid: uuidv4(), linkStatus: LinkStatus.AwaitPlayerSettings});
-  playerSessionServiceLeave.leaveSession();
+  // The session starts once every player received the handshake, so leaving now closes it for the partner
+  await creator.websocketService.emitWithRetry('deviceStatus', { uuid: uuidv4(), linkStatus: LinkStatus.HandshakeReceived });
+  await leaver.websocketService.emitWithRetry('deviceStatus', { uuid: uuidv4(), linkStatus: LinkStatus.HandshakeReceived });
+  await delay(200);
+  leaver.playerSessionService.leaveSession();
   await delay(500);
 
   expect(partnerClosed).toEqual(true);

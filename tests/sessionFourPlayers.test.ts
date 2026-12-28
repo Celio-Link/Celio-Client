@@ -52,14 +52,16 @@ test("Four players fill a session", async () => {
     firstValueFrom(player.playerSessionService.partnerEvents$.pipe(timeout(4000))));
 
   const sessionInfo = await players[0].playerSessionService.createSession(PLAYER_COUNT);
-  expect(sessionInfo.full).toEqual(false);
+  expect(sessionInfo.currentPlayers).toEqual(1);
 
   for (let i = 1; i < PLAYER_COUNT; i++) {
     const joinInfo = await players[i].playerSessionService.enterSession(sessionInfo.id);
-    expect(joinInfo.full).toEqual(i === PLAYER_COUNT - 1);
+    expect(joinInfo.slot).toEqual(i);
+    expect(joinInfo.currentPlayers).toEqual(i + 1);
   }
 
-  expect(await Promise.all(partyReady)).toEqual(new Array(PLAYER_COUNT).fill(true));
+  // partyReady carries no value, it only has to arrive at every player
+  expect((await Promise.all(partyReady)).length).toEqual(PLAYER_COUNT);
 
   const fifthPlayer = await connectPlayer();
   await expect(fifthPlayer.playerSessionService.enterSession(sessionInfo.id)).rejects.toEqual("Session is full");

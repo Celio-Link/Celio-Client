@@ -38,7 +38,8 @@ test("Lost partyReady is delivered again", async () => {
   await websocketServiceJoin.connect();
   await playerSessionServiceJoin.enterSession(sessionInfo.id);
 
-  expect(await partnerJoined).toEqual(true);
+  // partyReady carries no value: arriving within the timeout is the check
+  await partnerJoined;
 });
 
 test("Lost sessionClose is delivered again", async () => {
@@ -53,8 +54,10 @@ test("Lost sessionClose is delivered again", async () => {
   await websocketServiceJoin.connect();
   await playerSessionServiceJoin.enterSession(sessionInfo.id);
 
-  // A status starts the session, so leaving now closes it for both
-  await websocketServiceJoin.emitWithRetry('deviceStatus', {uuid: uuidv4(), linkStatus: LinkStatus.AwaitPlayerSettings});
+  // The session starts once every player received the handshake, so leaving now closes it for the partner
+  await websocketService.emitWithRetry('deviceStatus', {uuid: uuidv4(), linkStatus: LinkStatus.HandshakeReceived});
+  await websocketServiceJoin.emitWithRetry('deviceStatus', {uuid: uuidv4(), linkStatus: LinkStatus.HandshakeReceived});
+  await new Promise(resolve => setTimeout(resolve, 200));
   playerSessionServiceJoin.leaveSession();
 
   await sessionClosed;

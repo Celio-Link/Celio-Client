@@ -1,8 +1,10 @@
 import { test, expect } from "vitest";
 import { LinkExchangeSession } from '../src/shared/linkExchange/linkExchangeSession';
 import { CommandEmitterAbstract } from '../src/shared/linkExchange/commandEmitter/commandEmitter.abstract';
-import { StatusEmitterAbstract } from '../src/shared/linkExchange/statusEmitter/statusEmitter.abstract';
-import { Command, DATA_ARRAY_LENGTH, DataArray, DataPacket, StatusPacket, UInt8 } from '../src/shared/linkExchange/common';
+import { StatusEmitter } from '../src/shared/linkExchange/statusEmitter/statusEmitter';
+import { LinkDeviceConnection } from '../src/services/linkDevice/linkDeviceConnection';
+import { Command, DATA_ARRAY_LENGTH, DataArray, DataPacket, LinkStatus, StatusPacket, UInt8 } from '../src/shared/linkExchange/common';
+import { Subject } from 'rxjs';
 
 class FakeCommandEmitter extends CommandEmitterAbstract {
   deliver(sequence: number) {
@@ -13,24 +15,26 @@ class FakeCommandEmitter extends CommandEmitterAbstract {
   destroy(): void {}
 }
 
-class FakeStatusEmitter extends StatusEmitterAbstract {
+// The device behind the StatusEmitter: records the first byte of each data array it is sent
+class FakeConnection {
+  readonly statusEvents$ = new Subject<LinkStatus>();
+  readonly dataEvents$ = new Subject<DataArray>();
   public deviceData: number[] = [];
-  receiveData(data: DataArray): Promise<boolean> {
+  sendData(data: DataArray): Promise<boolean> {
     this.deviceData.push(data[0] as UInt8);
     return Promise.resolve(true);
   }
-  receiveCommand(command: Command): Promise<boolean> {
+  sendCommand(command: Command): Promise<boolean> {
     return Promise.resolve(true);
   }
-  destroy(): void {}
 }
 
 function deliverToDevice(sequences: number[]): number[] {
   const commandEmitter = new FakeCommandEmitter();
-  const statusEmitter = new FakeStatusEmitter();
-  new LinkExchangeSession(commandEmitter, statusEmitter);
+  const connection = new FakeConnection();
+  new LinkExchangeSession(commandEmitter, new StatusEmitter(connection as unknown as LinkDeviceConnection));
   sequences.forEach(sequence => commandEmitter.deliver(sequence));
-  return statusEmitter.deviceData;
+  return connection.deviceData;
 }
 
 test("Delivers packets in order", () => {

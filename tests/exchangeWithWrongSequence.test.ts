@@ -54,7 +54,7 @@ test("Exchange Data in wrong sequence", {timeout: 10000}, () => new Promise<void
   const linkDeviceExchangeServiceA = new LinkDeviceExchangeMockWrongSequence(new CommandEmitterSocketIO(websocketServiceA), new StatusEmitter(linkDeviceServiceMockA as any));
   await websocketServiceA.connect();
   let sessionInfo = await playerSessionServiceA.createSession(2)
-  expect(sessionInfo.full).toEqual(false);
+  expect(sessionInfo.currentPlayers).toEqual(1);
 
   const websocketServiceB = new SocketIOService();
   const playerSessionServiceB = new PlayerSessionService(websocketServiceB);
@@ -62,7 +62,7 @@ test("Exchange Data in wrong sequence", {timeout: 10000}, () => new Promise<void
   const linkDeviceExchangeServiceB = new LinkExchangeSession(new CommandEmitterSocketIO(websocketServiceB), new StatusEmitter(linkDeviceServiceMockB as any));
   await websocketServiceB.connect();
   sessionInfo = await playerSessionServiceB.enterSession(sessionInfo.id)
-  expect(sessionInfo.full).toEqual(true);
+  expect(sessionInfo.currentPlayers).toEqual(2);
 
   await linkDeviceServiceMockA.connectDevice()
   await linkDeviceServiceMockB.connectDevice()

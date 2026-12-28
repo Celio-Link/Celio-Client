@@ -1,4 +1,10 @@
 export const environment = {
   production: false,
-  apiUrl: 'ws://localhost:443'
+  server: [
+    {
+      apiUrl: 'ws://localhost:443',
+      sessionIdMin: 0,
+      sessionIdMax: 9999
+    }
+  ]
 };

@@ -25,7 +25,7 @@ test("Exchange Data in two sessions", {timeout: 20000}, () => new Promise<void>(
 
   await websocketServiceA.connect();
   let sessionInfo = await playerSessionServiceA.createSession(2)
-  expect(sessionInfo.full).toEqual(false);
+  expect(sessionInfo.currentPlayers).toEqual(1);
 
   const websocketServiceB = new SocketIOService();
   const playerSessionServiceB = new PlayerSessionService(websocketServiceB);
@@ -45,9 +45,9 @@ test("Exchange Data in two sessions", {timeout: 20000}, () => new Promise<void>(
 
     await websocketServiceA.connect();
     const renewedSession = await playerSessionServiceA.createSession(2);
-    expect(renewedSession.full).toEqual(false);
+    expect(renewedSession.currentPlayers).toEqual(1);
     await websocketServiceB.connect();
-    expect((await playerSessionServiceB.enterSession(renewedSession.id)).full).toEqual(true);
+    expect((await playerSessionServiceB.enterSession(renewedSession.id)).currentPlayers).toEqual(2);
 
     celioDeviceB.restart();
     celioDeviceA.restart();
@@ -55,7 +55,7 @@ test("Exchange Data in two sessions", {timeout: 20000}, () => new Promise<void>(
 
   await websocketServiceB.connect();
   sessionInfo = await playerSessionServiceB.enterSession(sessionInfo.id)
-  expect(sessionInfo.full).toEqual(true);
+  expect(sessionInfo.currentPlayers).toEqual(2);
 
   let numberOfCloseEventsA = 0;
   let numberOfCloseEventsB = 0;

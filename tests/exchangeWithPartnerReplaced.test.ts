@@ -1,5 +1,5 @@
 import { test, expect } from "vitest";
-import { PlayerSessionService } from "../src/services/playersession.service.js";
+import { PlayerSessionService, PlayerState } from "../src/services/playersession.service.js";
 import { SocketIOService } from "../src/services/socketIO.service";
 import { LinkExchangeSession } from '../src/shared/linkExchange/linkExchangeSession';
 import { LinkDeviceServiceMock, DataArray } from "./mocks/service/linkdevice.service.mock";
@@ -31,14 +31,14 @@ test("Exchange Data after partner was replaced", {timeout: 10000}, () => new Pro
   const linkDeviceExchangeServiceA = new LinkExchangeSession(new CommandEmitterSocketIO(websocketServiceA), new StatusEmitter(linkDeviceServiceMockA as any));
   await websocketServiceA.connect();
   let sessionInfo = await playerSessionServiceA.createSession(2)
-  expect(sessionInfo.full).toEqual(false);
+  expect(sessionInfo.currentPlayers).toEqual(1);
 
   // B joins and leaves again before any device status was sent
   const websocketServiceB = new SocketIOService();
   const playerSessionServiceB = new PlayerSessionService(websocketServiceB);
   await websocketServiceB.connect();
-  const partnerLeft = firstValueFrom(playerSessionServiceA.partnerEvents$.pipe(filter(connected => !connected)));
-  expect((await playerSessionServiceB.enterSession(sessionInfo.id)).full).toEqual(true);
+  const partnerLeft = firstValueFrom(playerSessionServiceA.playerUpdate$.pipe(filter(update => update.state === PlayerState.Disconnected)));
+  expect((await playerSessionServiceB.enterSession(sessionInfo.id)).currentPlayers).toEqual(2);
   playerSessionServiceB.leaveSession();
   await partnerLeft;
 
@@ -48,7 +48,7 @@ test("Exchange Data after partner was replaced", {timeout: 10000}, () => new Pro
   const linkDeviceServiceMockC = new LinkDeviceServiceMock(celioDeviceC, celioDeviceA);
   const linkDeviceExchangeServiceC = new LinkExchangeSession(new CommandEmitterSocketIO(websocketServiceC), new StatusEmitter(linkDeviceServiceMockC as any));
   await websocketServiceC.connect();
-  expect((await playerSessionServiceC.enterSession(sessionInfo.id)).full).toEqual(true);
+  expect((await playerSessionServiceC.enterSession(sessionInfo.id)).currentPlayers).toEqual(2);
 
   await linkDeviceServiceMockA.connectDevice()
   await linkDeviceServiceMockC.connectDevice()
