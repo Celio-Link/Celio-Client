@@ -45,7 +45,7 @@ export function onlineStepIndex(step: OnlineStep): number {
               <celio-step label="Join session" [state]="stepState(OnlineStep.Session)">
                   <div class="box box-fine waiting relative mt-auto min-h-[calc(2lh+15px+20px)] font-Gen3 text-2xl">
                       <!-- Bobbing arrow in the lower right corner, like the game's "continue" marker -->
-                      <img src="../../../public/assets/down_arrow.png" alt=""
+                      <img src="assets/down_arrow.png" alt=""
                            class="animate-bob image-pixelated pointer-events-none absolute right-2 bottom-3 h-3.5 w-3.5"/>
                       <div class="@container">
                           <div class="flex flex-col @lg:flex-row">
