@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TileArrangement, TiledLayoutComponent } from '../../layout/tiled-layout.component';
 import { OnlinePanelComponent } from './online-panel.component';
 import { OnlinePlayerPanelComponent } from './online-player-panel.component';
@@ -13,7 +14,7 @@ import { OnlineController } from './online.controller';
   host: { class: 'flex flex-1 flex-col' },
   template: `
     <celio-tiled-layout [slots]="controller.players()" [arrangement]="TileArrangement.LeftPanel">
-      <celio-device-selection left (emitStatusEmitter)="controller.selectDevice($event)"
+      <celio-device-selection left #deviceSelection (emitStatusEmitter)="controller.selectDevice($event)"
                               (deviceDisconnect)="controller.disconnectDevice()" />
 
       <ng-template #tile let-player>
@@ -27,4 +28,12 @@ import { OnlineController } from './online.controller';
 export class OnlinePageComponent {
   protected readonly controller = inject(OnlineController);
   protected readonly TileArrangement = TileArrangement;
+  private readonly deviceSelection = viewChild.required<DeviceSelectionComponent>('deviceSelection');
+
+  constructor() {
+    // An ended session took the device's StatusEmitter: its wizard starts a new one, like on the Simulator page
+    this.controller.renewSession$
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.deviceSelection().renewSession());
+  }
 }

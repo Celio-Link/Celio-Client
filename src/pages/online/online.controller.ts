@@ -7,7 +7,7 @@ import {ToastService, ToastType} from '../../services/toast.service';
 import { OnlineStep, onlineStepIndex } from './online-panel.component';
 import { OnlinePlayer } from './online-player-panel.component';
 import {CommandEmitterSocketIO} from '../../shared/linkExchange/commandEmitter/commandEmitter.socketIO';
-import {take} from 'rxjs';
+import {Subject, take} from 'rxjs';
 import {StatusEmitter} from '../../shared/linkExchange/statusEmitter/statusEmitter';
 
 const MIN_PLAYERS = 2;
@@ -31,14 +31,17 @@ export class OnlineController implements OnDestroy {
 
   readonly players = signal<OnlinePlayer[]>(emptyPlayers());
 
-  readonly step = signal<OnlineStep>(OnlineStep.Connect);
+  readonly step = signal<OnlineStep>(OnlineStep.ConnectDevice);
 
   private linkSession: LinkExchangeSession | undefined = undefined;
   private statusEmitter: StatusEmitter | undefined = undefined;
 
+  private readonly renewSessionSubject = new Subject<void>();
+  readonly renewSession$ = this.renewSessionSubject.asObservable();
+
   constructor() {
     this.playerSessionService.partnerEvents$
-      .pipe(take(1), takeUntilDestroyed())
+      .pipe(takeUntilDestroyed())
       .subscribe(() => { this.step.set(OnlineStep.Start); }
     );
 
@@ -47,6 +50,7 @@ export class OnlineController implements OnDestroy {
       .subscribe(() => {
         this.toastService.show('Session has ended', ToastType.Info);
         this.endSession();
+        this.renewDevice();
       });
 
     this.playerSessionService.playerUpdate$
@@ -54,12 +58,11 @@ export class OnlineController implements OnDestroy {
       .subscribe(({ slot, state }: PlayerUpdate) => {
         this.players()[slot].state.set(state);
       });
-
-    inject(DestroyRef).onDestroy(() => this.leaveSession());
   }
 
   ngOnDestroy(): void {
     this.statusEmitter?.destroy();
+    this.leaveSession();
   }
 
   selectDevice(statusEmitter: StatusEmitter): void {
@@ -68,12 +71,11 @@ export class OnlineController implements OnDestroy {
   }
 
   async disconnectDevice(): Promise<void> {
-    const statusEmitter = this.statusEmitter;
+    this.statusEmitter?.destroy();
     this.leaveSession();
-    this.statusEmitter = undefined;
     this.players.set(emptyPlayers());
-    this.step.set(OnlineStep.Connect);
-    statusEmitter?.destroy();
+    this.step.set(OnlineStep.ConnectDevice);
+
   }
 
   createSession(players: number): void {
@@ -140,8 +142,12 @@ export class OnlineController implements OnDestroy {
     this.linkSession = undefined;
     this.sessionId.set(null);
     this.players.set(emptyPlayers());
-    if (onlineStepIndex(this.step()) > onlineStepIndex(OnlineStep.Session)) {
-      this.step.set(OnlineStep.Session);
-    }
+    this.step.set(OnlineStep.ConnectDevice);
+  }
+
+  private renewDevice(): void {
+    this.statusEmitter?.destroy();
+    this.statusEmitter = undefined;
+    this.renewSessionSubject.next();
   }
 }

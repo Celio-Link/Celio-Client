@@ -44,7 +44,7 @@ export class TextBoxComponent {
   readonly waiting = input(false);
   // Bobbing arrow in the lower right corner, once the text is typed out
   readonly arrow = input(false);
-  readonly msPerChar = input(30);
+  readonly msPerChar = input(15);
 
   private readonly count = signal(0);
   // Bumped when the box is put on the page again, to type the text once more

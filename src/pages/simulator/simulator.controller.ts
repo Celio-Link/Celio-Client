@@ -32,7 +32,6 @@ export class SimulatorController implements OnDestroy{
   readonly gameOffer = signal<number | null>(null);
 
   private readonly renewSessionSubject = new Subject<void>();
-  /** The partner closed the link session: the device needs a new one. The page renews it on the device selection. */
   readonly renewSession$ = this.renewSessionSubject.asObservable();
 
   private statusEmitter: StatusEmitter | undefined;
@@ -65,7 +64,6 @@ export class SimulatorController implements OnDestroy{
     statusEmitter?.destroy();
   }
 
-  /** Adds the Pokémon of these files in order, as many as the party has room for. */
   async addFiles(files: File[]): Promise<void> {
     for (const file of files) {
       if (this.party().length >= PARTY_SIZE) {
@@ -96,7 +94,6 @@ export class SimulatorController implements OnDestroy{
     if (this.selected() >= index && this.selected() > 0) this.selected.update((selected) => selected - 1);
   }
 
-  /** Downloads a Pokémon as a .pk3, e.g. one received in a trade. */
   download(index: number): void {
     const pkmnFile = this.party()[index];
     if (!pkmnFile) return;
@@ -108,7 +105,6 @@ export class SimulatorController implements OnDestroy{
     setTimeout(() => URL.revokeObjectURL(url));
   }
 
-  /** Puts the simulated partner on the cable, ready for the Cable Club. */
   startLink(): void {
     const statusEmitter = this.statusEmitter;
     if (!statusEmitter || !this.party().length) {
