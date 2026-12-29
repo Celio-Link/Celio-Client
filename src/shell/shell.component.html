@@ -5,10 +5,9 @@
 
       <a routerLink="online" class="shrink-0 font-Gen3 text-3xl text-white">Celio Link</a>
 
-      <!-- Modes: own full-width row on phones, inline from md up.
-           Equal 1fr columns in an auto-width grid all grow to the widest label, so the buttons match;
-           the 12rem minimum gives the short labels some room. -->
-      <ul class="menu menu-horizontal order-last grid w-full grid-cols-3 gap-3 p-0 md:order-none md:w-auto md:grid-cols-[repeat(3,minmax(12rem,1fr))]">
+      <!-- Modes: two rows of two on phones, a full-width row of their own up to xl, then inline.
+           Equal 1fr columns in an auto-width grid all grow to the widest label, so the buttons match. -->
+      <ul class="menu menu-horizontal order-last grid w-full grid-cols-2 gap-3 p-0 sm:grid-cols-4 xl:order-none xl:w-auto">
         @for (mode of modes; track mode.path) {
           <li>
             <a [routerLink]="mode.path"

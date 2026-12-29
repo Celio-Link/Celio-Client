@@ -15,6 +15,8 @@ export enum DeviceType {
   Mgba = 'mgba',
   Browser = 'browser',
   Switch = 'switch',
+  /** The simulated player of a game mode: made by the mode, never connected to. */
+  Simulated = 'simulated',
 }
 
 export enum ConnectResult {

@@ -1,0 +1,59 @@
+/* The berries fill the panel in complete rows: 6 x 7 on phones, otherwise 7 x 6 */
+:host {
+  display: block;
+  container-type: size;
+  min-height: 364px;
+}
+
+.berry-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  height: 100%;
+}
+
+@media (min-width: 640px) {
+  :host {
+    min-height: 300px;
+  }
+
+  .berry-grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
+
+/* Larger pictures where they have room, in half steps only where a high-density screen has pixels for them */
+@media (min-resolution: 2dppx) {
+  @container (min-width: 532px) and (min-height: 456px) {
+    .berry-grid {
+      --berry-scale: 1.5;
+    }
+  }
+}
+
+@container (min-width: 700px) and (min-height: 600px) {
+  .berry-grid {
+    --berry-scale: 2;
+  }
+}
+
+.berry {
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+/* The games' orange cursor */
+.berry.selected {
+  box-shadow: inset 0 0 0 2px #f85820;
+}
+
+.berry:hover {
+  background: color-mix(in srgb, #f85820 15%, transparent);
+}
+
+.berry:focus-visible {
+  outline: 2px dashed currentColor;
+  outline-offset: -2px;
+}

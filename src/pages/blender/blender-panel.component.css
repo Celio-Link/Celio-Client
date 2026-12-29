@@ -1,0 +1,51 @@
+/* The blender with what goes over it: the guide or the results. Both share one cell, so on phones,
+   where they are taller than the blender, the cell grows with them. */
+.blender-area {
+  flex: 1 1 0;
+  display: grid;
+}
+
+.blender-area > * {
+  grid-area: 1 / 1;
+}
+
+.blender-screen {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  min-height: 176px;
+  border-radius: var(--radius-box);
+  background: #181830;
+}
+
+/* Phones: as tall as the full width needs (the page, the panel and their borders take 76px of it) */
+@media (max-width: 767px) {
+  .blender-screen {
+    min-height: max(176px, calc((100vw - 76px) * 2 / 3));
+  }
+}
+
+/* The game's 240 x 160 pixels as large as fits, in whole pixels, or halves and quarters where a high-density
+   screen has pixels for them */
+.blender-screen > * {
+  --step: 1px;
+  --u: max(1px, round(down, min(100cqw / 240, 100cqh / 160), var(--step)));
+}
+
+@media (min-resolution: 2dppx) {
+  .blender-screen > * {
+    --step: 0.5px;
+  }
+}
+
+@media (min-resolution: 2.5dppx) {
+  .blender-screen > * {
+    --step: 0.25px;
+  }
+}
+
+.blender-over {
+  z-index: 1;
+  place-self: center;
+  width: min(100%, 30rem);
+}

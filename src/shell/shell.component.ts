@@ -26,6 +26,7 @@ export class ShellComponent {
     { path: 'online', label: 'Online', hint: 'Link with other players over the internet' },
     { path: 'local', label: 'Local', hint: 'Link devices and emulators on this computer' },
     { path: 'simulator', label: 'Simulator', hint: 'Trade with a simulated partner using .pk3 / .ek3 files' },
+    { path: 'blender', label: 'Berry Blending', hint: 'Blend Pokéblocks with a simulated second player' },
   ];
 
   protected readonly fromLauncher = FROM_LAUNCHER;
