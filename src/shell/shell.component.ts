@@ -18,6 +18,7 @@ interface ModeLink {
   imports: [RouterOutlet, RouterLink, RouterLinkActive, NgOptimizedImage, NgTemplateOutlet],
   templateUrl: './shell.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:keydown.escape)': 'menuOpen.set(false)' },
 })
 export class ShellComponent {
   protected readonly theme = inject(ThemeService);
@@ -26,13 +27,13 @@ export class ShellComponent {
     { path: 'online', label: 'Online', hint: 'Link with other players over the internet' },
     { path: 'local', label: 'Local', hint: 'Link devices and emulators on this computer' },
     { path: 'simulator', label: 'Simulator', hint: 'Trade with a simulated partner using .pk3 / .ek3 files' },
-    { path: 'blender', label: 'Berry Blending', hint: 'Blend Pokéblocks with a simulated second player' },
+    { path: 'blender', label: 'Berry Blending', hint: 'Blend Pokéblocks with simulated players' },
   ];
 
   protected readonly fromLauncher = FROM_LAUNCHER;
   protected readonly launcherUrl = LAUNCHER_URL;
 
-  // Extra menu holding the external links on small screens
+  // The sidebar with the modes and the external links on small screens
   protected readonly menuOpen = signal(false);
 
   constructor() {

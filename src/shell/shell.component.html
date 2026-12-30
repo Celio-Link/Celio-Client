@@ -3,21 +3,21 @@
   <header class="sticky top-0 z-40 bg-sidebar">
     <nav class="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2" aria-label="Main">
 
+      <!-- Opens the sidebar on phones -->
+      <button
+        type="button"
+        class="btn btn-square btn-ghost -mx-2 font-Gen3 text-3xl text-white md:hidden"
+        [attr.aria-expanded]="menuOpen()"
+        aria-controls="sidebar"
+        aria-label="Menu"
+        (click)="menuOpen.set(true)">☰</button>
+
       <a routerLink="online" class="shrink-0 font-Gen3 text-3xl text-white">Celio Link</a>
 
-      <!-- Modes: two rows of two on phones, a full-width row of their own up to xl, then inline.
+      <!-- Modes: in the sidebar on phones, a full-width row of their own from md, inline from xl.
            Equal 1fr columns in an auto-width grid all grow to the widest label, so the buttons match. -->
-      <ul class="menu menu-horizontal order-last grid w-full grid-cols-2 gap-3 p-0 sm:grid-cols-4 xl:order-none xl:w-auto">
-        @for (mode of modes; track mode.path) {
-          <li>
-            <a [routerLink]="mode.path"
-               routerLinkActive="menu-item"
-               [title]="mode.hint"
-               class="box-menu menu-item-unselected w-full justify-center whitespace-nowrap font-Gen3 text-2xl">
-              {{ mode.label }}
-            </a>
-          </li>
-        }
+      <ul class="menu menu-horizontal order-last hidden w-full grid-cols-4 gap-3 p-0 md:grid xl:order-none xl:w-auto">
+        <ng-container *ngTemplateOutlet="modeLinks" />
       </ul>
 
       <!-- External links and theme toggle, inline from md up -->
@@ -29,30 +29,41 @@
         <a href="https://github.com/Celio-Link/Celio-Client" target="_blank" rel="noopener" class="font-Gen3 text-2xl text-white hover:opacity-80">GitHub</a>
         <ng-container *ngTemplateOutlet="themeToggle" />
       </div>
-
-      <!-- Extra menu button on phones -->
-      <button
-        type="button"
-        class="btn btn-square btn-ghost ml-auto font-Gen3 text-3xl text-white md:hidden"
-        [attr.aria-expanded]="menuOpen()"
-        aria-label="More"
-        (click)="menuOpen.set(!menuOpen())">☰</button>
     </nav>
-
-    @if (menuOpen()) {
-      <div class="flex flex-col gap-3 border-t border-white/20 px-4 py-3 md:hidden">
-        @if (fromLauncher) {
-          <a [href]="launcherUrl" class="font-Gen3 text-2xl text-white">Return to Launcher</a>
-        }
-        <a href="https://gblink.io/" target="_blank" rel="noopener" class="font-Gen3 text-2xl text-white">Get Hardware</a>
-        <a href="https://github.com/Celio-Link/Celio-Client" target="_blank" rel="noopener" class="font-Gen3 text-2xl text-white">View on GitHub</a>
-        <div class="flex items-center gap-2 font-Gen3 text-2xl text-white">
-          <ng-container *ngTemplateOutlet="themeToggle" />
-          {{ theme.isDark() ? 'Light mode' : 'Dark mode' }}
-        </div>
-      </div>
-    }
   </header>
+
+  <!-- On phones the menu slides in from the left, over the page -->
+  <nav
+    id="sidebar"
+    class="fixed inset-y-0 left-0 z-50 flex w-67 flex-col gap-6 overflow-y-auto overscroll-contain bg-sidebar p-3 transition-transform duration-300 ease-out motion-reduce:transition-none md:hidden"
+    [class.-translate-x-full]="!menuOpen()"
+    [attr.inert]="menuOpen() ? null : ''"
+    aria-label="Menu">
+    <ul class="menu w-full shrink-0 flex-col flex-nowrap gap-3 p-0">
+      <ng-container *ngTemplateOutlet="modeLinks" />
+    </ul>
+
+    <ul class="menu mt-auto w-full shrink-0 flex-col flex-nowrap gap-3 p-0">
+      @if (fromLauncher) {
+        <li><a [href]="launcherUrl" class="box-menu menu-item-unselected w-full font-Gen3 text-2xl">Return to Launcher</a></li>
+      }
+      <li><a href="https://gblink.io/" target="_blank" rel="noopener" class="box-menu menu-item-unselected w-full font-Gen3 text-2xl">Get Hardware</a></li>
+      <li><a href="https://github.com/Celio-Link/Celio-Client" target="_blank" rel="noopener" class="box-menu menu-item-unselected w-full font-Gen3 text-2xl">View on GitHub</a></li>
+    </ul>
+
+    <div class="flex items-center gap-2 px-2 font-Gen3 text-2xl text-white">
+      <ng-container *ngTemplateOutlet="themeToggle" />
+      {{ theme.isDark() ? 'Light mode' : 'Dark mode' }}
+    </div>
+  </nav>
+
+  @if (menuOpen()) {
+    <button
+      type="button"
+      class="fixed inset-0 z-40 bg-black/50 md:hidden"
+      aria-label="Close menu"
+      (click)="menuOpen.set(false)"></button>
+  }
 
   <main class="flex flex-1 flex-col p-4 md:p-6">
     <router-outlet />
@@ -87,4 +98,18 @@
       <img class="theme-toggle-icon__sun" src="../assets/sun-stone.png" width="24" height="24" alt="" draggable="false">
     </span>
   </button>
+</ng-template>
+
+<ng-template #modeLinks>
+  @for (mode of modes; track mode.path) {
+    <li>
+      <a [routerLink]="mode.path"
+         routerLinkActive="menu-item"
+         [title]="mode.hint"
+         (click)="menuOpen.set(false)"
+         class="box-menu menu-item-unselected w-full whitespace-nowrap font-Gen3 md:justify-center text-2xl">
+        {{ mode.label }}
+      </a>
+    </li>
+  }
 </ng-template>
