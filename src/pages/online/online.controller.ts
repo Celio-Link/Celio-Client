@@ -7,7 +7,7 @@ import {ToastService, ToastType} from '../../services/toast.service';
 import { OnlineStep, onlineStepIndex } from './online-panel.component';
 import { OnlinePlayer } from './online-player-panel.component';
 import {CommandEmitterSocketIO} from '../../shared/linkExchange/commandEmitter/commandEmitter.socketIO';
-import {Subject, take} from 'rxjs';
+import {filter, Subject, take} from 'rxjs';
 import {StatusEmitter} from '../../shared/linkExchange/statusEmitter/statusEmitter';
 
 const MIN_PLAYERS = 2;
@@ -33,6 +33,9 @@ export class OnlineController implements OnDestroy {
 
   readonly step = signal<OnlineStep>(OnlineStep.ConnectDevice);
 
+  // The request on its way: from the click until the server has answered
+  readonly starting = signal<'create' | 'join' | null>(null);
+
   private linkSession: LinkExchangeSession | undefined = undefined;
   private statusEmitter: StatusEmitter | undefined = undefined;
 
@@ -40,13 +43,16 @@ export class OnlineController implements OnDestroy {
   readonly renewSession$ = this.renewSessionSubject.asObservable();
 
   constructor() {
+    // After leaving, the connection stays open for a moment: what still arrives is about the old session
+    const inSession = () => this.starting() !== null || this.sessionId() !== null;
+
     this.playerSessionService.partnerEvents$
-      .pipe(takeUntilDestroyed())
+      .pipe(filter(inSession), takeUntilDestroyed())
       .subscribe(() => { this.step.set(OnlineStep.Start); }
     );
 
     this.playerSessionService.sessionClose$
-      .pipe(takeUntilDestroyed())
+      .pipe(filter(inSession), takeUntilDestroyed())
       .subscribe(() => {
         this.toastService.show('Session has ended', ToastType.Info);
         this.endSession();
@@ -54,7 +60,7 @@ export class OnlineController implements OnDestroy {
       });
 
     this.playerSessionService.playerUpdate$
-      .pipe(takeUntilDestroyed())
+      .pipe(filter(inSession), takeUntilDestroyed())
       .subscribe(({ slot, state }: PlayerUpdate) => {
         this.players()[slot].state.set(state);
       });
@@ -98,7 +104,16 @@ export class OnlineController implements OnDestroy {
 
   leaveSession(): void {
     this.playerSessionService.leaveSession();
+    // FIXME: The delay is only a guess. Let the server ack sessionLeft and disconnect once the ack (or a timeout) is in.
+    // Without it, a lost sessionLeft makes the next session fail with "Session already exists" for 5 s.
+    this.socket.disconnectDelayed();
     this.endSession();
+  }
+
+  /** Leaves the session with the device still connected, to create or join another one. */
+  leave(): void {
+    this.leaveSession();
+    this.renewDevice();
   }
 
   copySessionId(): void {
@@ -110,21 +125,31 @@ export class OnlineController implements OnDestroy {
 
   /** Connects to the server of the session to join, or without one to the nearest, then sends the request. */
   private async startSession(sessionRequest: () => Promise<SessionState>, sessionId?: string): Promise<void> {
+    if (this.starting()) return;
     if (sessionId !== undefined && !this.socket.serverForSession(sessionId)) {
       this.toastService.show('There is no session with this id', ToastType.Error, 4000);
       return;
     }
-    if (!(await this.socket.connect(sessionId))) {
+
+    this.starting.set(sessionId === undefined ? 'create' : 'join');
+    const connected = await this.socket.connect(sessionId);
+    // The device or the page has gone in the meantime
+    if (!this.starting()) {
+      this.socket.disconnect();
+      return;
+    }
+    if (!connected) {
+      this.starting.set(null);
       this.toastService.show('Could not connect to Server', ToastType.Error, 4000);
       console.error('Could not connect to Server');
       return;
     }
 
-    this.step.set(OnlineStep.Waiting);
-
     try {
       const session = await sessionRequest();
 
+      // Unless the party is complete already
+      if (this.step() === OnlineStep.Session) this.step.set(OnlineStep.Waiting);
       this.sessionId.set(session.id);
       console.log(JSON.stringify(session));
       this.players.set(
@@ -140,6 +165,8 @@ export class OnlineController implements OnDestroy {
       console.error(error);
       this.socket.disconnect();
       this.step.set(OnlineStep.Session);
+    } finally {
+      this.starting.set(null);
     }
   }
 
@@ -147,6 +174,7 @@ export class OnlineController implements OnDestroy {
     this.socket.disconnect();
     this.linkSession?.destroy();
     this.linkSession = undefined;
+    this.starting.set(null);
     this.sessionId.set(null);
     this.players.set(emptyPlayers());
     this.step.set(OnlineStep.ConnectDevice);

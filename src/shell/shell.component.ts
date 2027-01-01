@@ -26,7 +26,7 @@ export class ShellComponent {
   protected readonly modes: ModeLink[] = [
     { path: 'online', label: 'Online', hint: 'Link with other players over the internet' },
     { path: 'local', label: 'Local', hint: 'Link devices and emulators on this computer' },
-    { path: 'simulator', label: 'Simulator', hint: 'Trade with a simulated partner using .pk3 / .ek3 files' },
+    { path: 'simulator', label: 'File Trading', hint: 'Trade with a simulated partner using .pk3 / .ek3 files' },
     { path: 'blender', label: 'Berry Blending', hint: 'Blend Pokéblocks with simulated players' },
   ];
 

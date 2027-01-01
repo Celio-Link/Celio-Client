@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { TileFrameComponent } from '../../layout/tile-frame.component';
 import { VerticalStepsComponent } from '../../component/verticalSteps/verticalSteps.component';
 import { StepComponent, StepState } from '../../component/verticalSteps/step.component';
@@ -28,7 +28,7 @@ export function onlineStepIndex(step: OnlineStep): number {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-1 min-w-0' },
   template: `
-    <celio-tile-frame heading="Online Link">
+    <celio-tile-frame heading="Online Link" [cancelable]="inSession()" cancelLabel="Leave" (cancel)="controller.leave()">
       @if (controller.sessionId(); as sessionId) {
         <div class="flex flex-wrap items-center gap-x-3 font-Gen3 text-2xl">
           <span>Session ID: <span class="select-all">{{ sessionId }}</span></span>
@@ -50,7 +50,7 @@ export function onlineStepIndex(step: OnlineStep): number {
             <div class="@container">
               <div class="flex flex-col @lg:flex-row">
                 <div class="card rounded-box grid min-w-0 grow place-items-center @lg:basis-0">
-                  <div class="join w-full max-w-50">
+                  <div class="join w-full max-w-60">
                     <input
                       #players
                       type="number"
@@ -62,17 +62,24 @@ export function onlineStepIndex(step: OnlineStep): number {
                       autocapitalize="off"
                       spellcheck="false"
                       placeholder="Players: 2"
-                      class="input join-item min-w-0 flex-1 font-Gen3 text-2xl"
+                      class="input join-item min-w-0 flex-1 px-2 font-Gen3 text-2xl"
                       (keydown.enter)="controller.createSession(players.valueAsNumber || 2)"/>
-                    <button type="button" class="btn join-item shrink-0 px-4 text-2xl"
-                            (click)="controller.createSession(players.valueAsNumber || 2)">Create
+                    <button type="button" class="btn join-item shrink-0 px-2 text-2xl @3xs:px-4"
+                            [disabled]="controller.starting() !== null"
+                            (click)="controller.createSession(players.valueAsNumber || 2)">
+                      <!-- Only hidden, so the button keeps its width -->
+                      <span [class.invisible]="controller.starting() === 'create'">Create</span>
+                      @if (controller.starting() === 'create') {
+                        <span class="loading loading-spinner absolute text-base-content" role="status" aria-label="Creating the session"></span>
+                      }
                     </button>
                   </div>
                 </div>
                 <div class="divider @lg:divider-horizontal">
                   <div class="font-Gen3 text-4xl">OR</div>
                 </div>
-                <div class="card rounded-box grid min-w-0 grow place-items-center @lg:basis-0">
+                <!-- On narrow screens the right side stays free for the arrow -->
+                <div class="card rounded-box grid min-w-0 grow place-items-center pr-4.5 @3xs:pr-0 @lg:basis-0">
                   <div class="join w-full max-w-50">
                     <input
                       #sessionId
@@ -83,10 +90,16 @@ export function onlineStepIndex(step: OnlineStep): number {
                       autocapitalize="off"
                       spellcheck="false"
                       placeholder="Session Id"
-                      class="input join-item min-w-0 flex-1 font-Gen3 text-2xl"
+                      class="input join-item min-w-0 flex-1 px-2 font-Gen3 text-2xl"
                       (keydown.enter)="controller.joinSession(sessionId.value.trim())"/>
-                    <button type="button" class="btn join-item shrink-0 px-4 text-2xl"
-                            (click)="controller.joinSession(sessionId.value.trim())">Join
+                    <button type="button" class="btn join-item shrink-0 px-2 text-2xl @3xs:px-4"
+                            [disabled]="controller.starting() !== null"
+                            (click)="controller.joinSession(sessionId.value.trim())">
+                      <!-- Only hidden, so the button keeps its width -->
+                      <span [class.invisible]="controller.starting() === 'join'">Join</span>
+                      @if (controller.starting() === 'join') {
+                        <span class="loading loading-spinner absolute text-base-content" role="status" aria-label="Joining the session"></span>
+                      }
                     </button>
                   </div>
                 </div>
@@ -95,7 +108,7 @@ export function onlineStepIndex(step: OnlineStep): number {
           </div>
         </celio-step>
         <celio-step label="Wait for players" [state]="stepState(OnlineStep.Waiting)">
-          <celio-text-box class="mt-auto" text="Waiting for Players" [waiting]="true"/>
+          <celio-text-box class="mt-auto" text="Waiting for players" [waiting]="true"/>
         </celio-step>
         <celio-step label="Ready" [state]="stepState(OnlineStep.Start)">
           <celio-text-box class="mt-auto" text="Link established! If you haven't already, connect the
@@ -112,6 +125,9 @@ export class OnlinePanelComponent {
   // How a step looks, derived from the controller's current step. Reads a signal, so the
   // panel re-renders whenever the controller moves the step.
   protected readonly OnlineStep = OnlineStep;
+
+  // Past the join step
+  protected readonly inSession = computed(() => onlineStepIndex(this.controller.step()) > onlineStepIndex(OnlineStep.Session));
 
   protected stepState(step: OnlineStep): StepState {
     const current = onlineStepIndex(this.controller.step());

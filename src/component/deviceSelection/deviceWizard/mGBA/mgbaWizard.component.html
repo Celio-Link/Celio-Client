@@ -1,8 +1,21 @@
 @switch (phase()) {
   @case (MgbaPhase.Setup) {
-    <div class="flex flex-1 flex-col items-center justify-center gap-4 py-4 text-center">
-      <div class="flex flex-wrap justify-center gap-2">
-        <a class="btn btn-lg text-2xl" [href]="scriptReleasesUrl" target="_blank" rel="noopener">Download script</a>
+    <!-- The two downloads as tiles like the Browser wizard's files, below each other in a narrow panel -->
+    <div class="flex flex-1 flex-col justify-center">
+      <div class="mt-2 grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-3">
+        <a class="group panel-box flex min-w-0 flex-col items-center gap-1 px-2 text-center font-Gen3 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-primary focus-visible:outline-dashed" [href]="emulatorReleasesUrl" target="_blank" rel="noopener">
+          <span class="text-2xl">mGBA</span>
+          <span class="text-xl opacity-70">3.0.1</span>
+          <span class="text-xl underline-offset-4 group-hover:underline">Download</span>
+        </a>
+        <a class="group panel-box flex min-w-0 flex-col items-center gap-1 px-2 text-center font-Gen3 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-primary focus-visible:outline-dashed" [href]="scriptReleasesUrl" target="_blank" rel="noopener">
+          <span class="text-2xl">Celio Script</span>
+          <span class="text-xl opacity-70">v0.4</span>
+          <span class="text-xl underline-offset-4 group-hover:underline">Download</span>
+        </a>
+      </div>
+
+      <div class="flex justify-center py-4">
         <button type="button" class="btn btn-lg px-10 text-2xl" (click)="waitForServer()">Next</button>
       </div>
     </div>

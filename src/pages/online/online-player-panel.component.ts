@@ -5,7 +5,7 @@ import { PlayerState } from '../../services/playersession.service';
 
 const STATE_LABELS: Record<PlayerState, string> = {
   [PlayerState.Empty]: 'Empty slot',
-  [PlayerState.WaitForPlayer]: 'Waiting for player to connect',
+  [PlayerState.WaitForPlayer]: 'Waiting for a player to connect',
   [PlayerState.Connected]: 'Player has joined the session',
   [PlayerState.WaitForHandshake]: 'Waiting for handshake',
   [PlayerState.HandshakeReceived]: 'Handshake received!',

@@ -18,7 +18,8 @@ import {StatusEmitter} from '../../../../shared/linkExchange/statusEmitter/statu
 import {LinkDeviceUtils} from '../../../../shared/linkDeviceUtils';
 import {TextBoxMessage} from '../../../textBox/textBox.component';
 
-const SCRIPT_RELEASES_URL = 'https://github.com/Exormeter/mGBA_celio_edition/releases/';
+const EMULATOR_RELEASES_URL = 'https://github.com/Exormeter/mGBA_celio_edition/releases/tag/3.0.1';
+const SCRIPT_RELEASES_URL = 'https://github.com/Celio-Link/Celio-mGBA-Link/releases/tag/v0.4';
 
 enum MgbaPhase {
   Setup,
@@ -51,6 +52,7 @@ export class MgbaWizardComponent implements AbstractDeviceWizard, OnInit, OnDest
 
   protected readonly phase = signal<MgbaPhase>(MgbaPhase.Setup);
   protected readonly MgbaPhase = MgbaPhase;
+  protected readonly emulatorReleasesUrl = EMULATOR_RELEASES_URL;
   protected readonly scriptReleasesUrl = SCRIPT_RELEASES_URL;
 
   private get connection(): LinkDeviceConnection | undefined {

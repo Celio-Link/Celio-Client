@@ -15,6 +15,9 @@ const WARMUP_TIMEOUT_MS = 2000;
 const PING_TIMEOUT_MS = 1000;
 const PING_COUNT = 4;
 
+// How long the connection stays open after leaving a session, see disconnectDelayed
+const LEAVE_DELAY_MS = 200;
+
 @Injectable({  providedIn: 'root',})
 export class SocketIOService {
 
@@ -24,6 +27,9 @@ export class SocketIOService {
 
   private readonly sockets = new Map<string, Socket>();
   private readonly active$ = new BehaviorSubject<Socket>(this.socketFor(this.servers[0]));
+
+  // Set while a delayed disconnect is pending
+  private closing: Promise<void> | undefined;
 
   protected get socket(): Socket {
     return this.active$.value;
@@ -111,6 +117,7 @@ export class SocketIOService {
    * @param sessionId - The id of the session to join.
    */
   async connect(sessionId?: string): Promise<boolean> {
+    await this.closing;
     const server = sessionId === undefined ? await this.nearestServer() : this.serverForSession(sessionId);
     if (!server) return false;
 
@@ -139,11 +146,24 @@ export class SocketIOService {
 
   /**
    * Disconnect from the server. Diconnecting a not-connected socket will do nothing.
+   * A pending delayed disconnect isn't brought forward.
    */
   disconnect() {
+    if (this.closing) return;
     if (this.socket.connected) {
       this.socket.disconnect();
     }
+  }
+
+  /**
+   * Disconnect a moment after the last message, connect waits for it. The server drops a message that arrives together
+   * with the disconnect: without sessionLeft it keeps the player in the session for another 5 s.
+   */
+  disconnectDelayed(): void {
+    this.closing ??= new Promise<void>(resolve => setTimeout(resolve, LEAVE_DELAY_MS)).then(() => {
+      this.closing = undefined;
+      this.disconnect();
+    });
   }
 
   /** The server whose range holds this session id, undefined for an id no server creates. */
